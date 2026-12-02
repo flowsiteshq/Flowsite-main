@@ -7,6 +7,7 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
+import { myDojoOrigins } from "../myDojoTraffic";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { stripeWebhookHandler } from "../stripe/webhookHandler";
@@ -116,6 +117,17 @@ async function startServer() {
   // Client websites send anonymous click events across origins. No session credentials are accepted.
   app.use("/api/trpc/clientPortal.recordHeatmapClick", (req, res, next) => {
     res.set("Access-Control-Allow-Origin", "*");
+    res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.set("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+    next();
+  });
+
+  app.use("/api/trpc/analytics.trackMyDojo", (req, res, next) => {
+    const origin = req.headers.origin;
+    if (!origin || !myDojoOrigins.includes(origin)) return res.sendStatus(403);
+    res.set("Access-Control-Allow-Origin", origin);
+    res.set("Vary", "Origin");
     res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
     res.set("Access-Control-Allow-Headers", "Content-Type");
     if (req.method === "OPTIONS") return res.sendStatus(204);

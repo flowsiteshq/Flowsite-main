@@ -15,6 +15,7 @@
 import { z } from "zod";
 import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
 import crypto from "crypto";
+import { recordMyDojoPageView } from "../myDojoTraffic";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -60,6 +61,14 @@ async function getOrCreateToken(projectId: number): Promise<string> {
 // ── router ───────────────────────────────────────────────────────────────────
 
 export const analyticsRouter = router({
+  trackMyDojo: publicProcedure
+    .input(z.object({
+      path: z.string().max(100),
+      sessionId: z.string().uuid(),
+      device: z.enum(["desktop", "mobile", "tablet"]),
+    }))
+    .mutation(async ({ ctx, input }) => recordMyDojoPageView(ctx.req.headers.origin, input)),
+
   /**
    * Called by the JS snippet on the client's website.
    * Resolves the project from the token and inserts a page_view row.
@@ -153,8 +162,8 @@ export const analyticsRouter = router({
             gte(pageViews.createdAt, since)
           )
         )
-        .groupBy(sql.identifier("day"))
-        .orderBy(sql.identifier("day"));
+        .groupBy(sql`${sql.identifier("day")}`)
+        .orderBy(sql`${sql.identifier("day")}`);
 
       const totals = await db
         .select({

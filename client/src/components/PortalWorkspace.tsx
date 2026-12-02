@@ -83,33 +83,77 @@ function Status({
   );
 }
 
+function isMyDojoWebsite(url: string) {
+  const parsed = new URL(url);
+  return (
+    parsed.protocol === "https:" &&
+    ["mydojoma.com", "www.mydojoma.com"].includes(parsed.hostname)
+  );
+}
+
+function WebsiteSnapshot({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  const isMyDojo = isMyDojoWebsite(url);
+  const source = isMyDojo ? "/portfolio/mydojo-clean.webp" : null;
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+      {source && !failed ? (
+        <img
+          src={source}
+          alt="Saved screenshot of the website"
+          className="block aspect-[16/9] w-full object-cover object-top"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <div className="flex min-h-44 flex-col items-center justify-center gap-3 p-5 text-center text-slate-600">
+          <Globe size={28} className="text-blue-600" />
+          <p className="text-sm font-semibold">{new URL(url).hostname}</p>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-semibold text-blue-700"
+          >
+            Open live website <ExternalLink size={13} className="inline" />
+          </a>
+        </div>
+      )}
+      {source && !failed && (
+        <div className="flex items-center justify-between gap-3 bg-white px-3 py-2 text-xs text-slate-500">
+          <span>Saved desktop preview</span>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-blue-700"
+          >
+            Visit website <ExternalLink size={12} className="inline" />
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function WebsiteFrame({
   url,
   mobile = false,
-  thumbnail = false,
 }: {
   url: string;
   mobile?: boolean;
-  thumbnail?: boolean;
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
       <iframe
         src={url}
-        title={
-          thumbnail
-            ? "Website thumbnail"
-            : `${mobile ? "Mobile" : "Desktop"} website preview`
+        title={`${mobile ? "Mobile" : "Desktop"} website preview`}
+        sandbox={
+          isMyDojoWebsite(url)
+            ? "allow-scripts allow-same-origin"
+            : "allow-scripts"
         }
-        loading="lazy"
-        sandbox="allow-scripts"
         referrerPolicy="no-referrer"
-        tabIndex={thumbnail ? -1 : undefined}
-        className={
-          thumbnail
-            ? "pointer-events-none block h-[250px] w-full"
-            : `mx-auto block h-[65dvh] min-h-96 w-full bg-white ${mobile ? "max-w-[390px]" : ""}`
-        }
+        className={`mx-auto block h-[65dvh] min-h-96 w-full bg-white ${mobile ? "max-w-[390px]" : ""}`}
       />
     </div>
   );
@@ -125,6 +169,7 @@ export function WebsiteWorkspace({
   onRequestEdit?: () => void;
 }) {
   const [mobile, setMobile] = useState(false);
+  const [showLive, setShowLive] = useState(false);
   return (
     <section className={card}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -141,7 +186,10 @@ export function WebsiteWorkspace({
           <button
             aria-pressed={!mobile}
             className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${!mobile ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}
-            onClick={() => setMobile(false)}
+            onClick={() => {
+              setMobile(false);
+              setShowLive(true);
+            }}
           >
             <Monitor size={16} />
             Desktop
@@ -149,7 +197,10 @@ export function WebsiteWorkspace({
           <button
             aria-pressed={mobile}
             className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${mobile ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}
-            onClick={() => setMobile(true)}
+            onClick={() => {
+              setMobile(true);
+              setShowLive(true);
+            }}
           >
             <Smartphone size={16} />
             Mobile
@@ -173,7 +224,19 @@ export function WebsiteWorkspace({
       )}
       {url ? (
         <>
-          <WebsiteFrame url={url} mobile={mobile} />
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-xs text-slate-500">
+              {showLive ? "Live embedded preview" : "Website preview"}
+            </p>
+            <button className={button} onClick={() => setShowLive(!showLive)}>
+              {showLive ? "Show saved preview" : "Open interactive preview"}
+            </button>
+          </div>
+          {showLive ? (
+            <WebsiteFrame url={url} mobile={mobile} />
+          ) : (
+            <WebsiteSnapshot url={url} />
+          )}
           <p className="mt-3 text-xs text-slate-500">
             If your site blocks embedded previews, use View live site.
           </p>
@@ -208,8 +271,16 @@ export function PortalOverview({
         {query.error?.message ?? "Dashboard data is unavailable."}
       </Status>
     );
-  const { views, sessions, leads, daily, websiteDomain, previewUrl, activity } =
-    query.data;
+  const {
+    views,
+    sessions,
+    leads,
+    daily,
+    websiteDomain,
+    previewUrl,
+    activity,
+    siteCheck,
+  } = query.data;
   const url = portalWebsiteUrl(websiteDomain, previewUrl);
   return (
     <div className="space-y-4">
@@ -240,8 +311,10 @@ export function PortalOverview({
         </button>
         <div className={card}>
           <Activity size={19} className="mb-2 text-blue-600" />
-          <p className="text-sm text-slate-600">Uptime</p>
-          <strong className="text-lg">Not connected</strong>
+          <p className="text-sm text-slate-600">Website status</p>
+          <strong className="text-lg">
+            {siteCheck?.reachable ? "Online" : "Not verified"}
+          </strong>
         </div>
       </div>
       <div
@@ -261,36 +334,44 @@ export function PortalOverview({
               <option value={90}>Last 90 days</option>
             </select>
           </div>
-          {views == null || views === 0 ? (
+          {views == null ? (
             <p className="grid h-[250px] place-items-center text-center text-sm text-slate-500">
               {views == null
                 ? "Traffic data is temporarily unavailable."
                 : "No page views recorded in this period."}
             </p>
           ) : (
-            <ResponsiveContainer width="100%" height={250}>
-              <AreaChart
-                data={daily}
-                margin={{ left: -22, right: 10, bottom: 2 }}
-              >
-                <CartesianGrid vertical={false} stroke="#e2e8f0" />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={value => String(value).slice(5)}
-                  tick={{ fontSize: 11 }}
-                  minTickGap={24}
-                />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Area
-                  name="Page views"
-                  dataKey="views"
-                  stroke="#2563eb"
-                  fill="#dbeafe"
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <div>
+              <ResponsiveContainer width="100%" height={225}>
+                <AreaChart
+                  data={daily}
+                  margin={{ left: -22, right: 10, bottom: 2 }}
+                >
+                  <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={value => String(value).slice(5)}
+                    tick={{ fontSize: 11 }}
+                    minTickGap={24}
+                  />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Area
+                    name="Page views"
+                    dataKey="views"
+                    stroke="#2563eb"
+                    fill="#dbeafe"
+                    strokeWidth={2}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+              {views === 0 && (
+                <p className="mt-3 text-center text-xs text-slate-500">
+                  No visits have been recorded in this period. Tracking data
+                  will appear here as it is collected.
+                </p>
+              )}
+            </div>
           )}
         </section>
         {!analyticsOnly && (
@@ -306,7 +387,7 @@ export function PortalOverview({
                 </button>
               </div>
               {url ? (
-                <WebsiteFrame url={url} thumbnail />
+                <WebsiteSnapshot url={url} key={url} />
               ) : (
                 <p className="text-sm text-slate-500">
                   A website URL hasn’t been added yet.
@@ -317,6 +398,15 @@ export function PortalOverview({
               <h2 className="flex items-center gap-2 font-bold">
                 <Globe size={17} /> Website health
               </h2>
+              {siteCheck?.reachable && (
+                <p className="mt-2 text-sm font-semibold text-emerald-700">
+                  Live HTTPS check passed ·{" "}
+                  {new Date(siteCheck.checkedAt).toLocaleTimeString([], {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </p>
+              )}
               <p className="mt-3 text-sm text-slate-600">
                 {typeof healthScore === "number"
                   ? `PageSpeed performance score: ${healthScore}/100`
