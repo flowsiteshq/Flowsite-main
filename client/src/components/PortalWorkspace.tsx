@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import React, { useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -169,7 +169,7 @@ export function WebsiteWorkspace({
   onRequestEdit?: () => void;
 }) {
   const [mobile, setMobile] = useState(false);
-  const [showLive, setShowLive] = useState(false);
+  const [showLive, setShowLive] = useState(true);
   return (
     <section className={card}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -184,8 +184,8 @@ export function WebsiteWorkspace({
           className="flex gap-1 rounded-lg bg-slate-100 p-1"
         >
           <button
-            aria-pressed={!mobile}
-            className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${!mobile ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}
+            aria-pressed={showLive && !mobile}
+            className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${showLive && !mobile ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}
             onClick={() => {
               setMobile(false);
               setShowLive(true);
@@ -195,8 +195,8 @@ export function WebsiteWorkspace({
             Desktop
           </button>
           <button
-            aria-pressed={mobile}
-            className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${mobile ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}
+            aria-pressed={showLive && mobile}
+            className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${showLive && mobile ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}
             onClick={() => {
               setMobile(true);
               setShowLive(true);
