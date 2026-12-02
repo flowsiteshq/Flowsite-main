@@ -142,7 +142,7 @@ export const analyticsRouter = router({
 
       const rows = await db
         .select({
-          day: sql<string>`DATE(${pageViews.createdAt})`.as("day"),
+          day: sql<string>`DATE_FORMAT(${pageViews.createdAt}, '%Y-%m-%d')`.as("day"),
           views: count(pageViews.id).as("views"),
           visitors: sql<number>`COUNT(DISTINCT ${pageViews.sessionId})`.as("visitors"),
         })
@@ -153,8 +153,8 @@ export const analyticsRouter = router({
             gte(pageViews.createdAt, since)
           )
         )
-        .groupBy(sql`DATE(${pageViews.createdAt})`)
-        .orderBy(sql`DATE(${pageViews.createdAt})`);
+        .groupBy(sql.identifier("day"))
+        .orderBy(sql.identifier("day"));
 
       const totals = await db
         .select({
