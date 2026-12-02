@@ -26,3 +26,9 @@ Replaying or rewriting the legacy `drizzle/meta/_journal.json` would be unsafe b
 ## Safety boundary
 
 Feature migrations in this directory must be additive. They must not remove application tables, modify historical billing data, cancel subscriptions, send communications, or activate checkout behavior.
+
+## Client portal workspace
+
+Apply `2026-12-02-client-portal-workspace.sql` before deploying the client portal workspace. The new tables store team invitations, captured website leads, and hashed per-project lead integration keys. Existing billing and portal sessions do not need a backfill.
+
+Generate the integration key from the owner's Leads tab. Keep it in the website server's secrets and have that server submit validated inquiries to `portalWorkspace.submitWebsiteLead`, using the same tRPC SuperJSON JSON envelope as the portal. For an unbatched request, POST to `/api/trpc/portalWorkspace.submitWebsiteLead` with `Content-Type: application/json` and a body like `{"json":{"integrationKey":"<server secret>","name":"Example","email":"example@example.com","source":"Contact form"}}`. The endpoint accepts a phone instead of email and an optional message. Existing website forms require this connection before they populate the Leads tab.

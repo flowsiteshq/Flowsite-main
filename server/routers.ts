@@ -6,6 +6,7 @@ import { analyzeWebsite } from "./pagespeed";
 import { z } from "zod";
 import { stripeRouter } from "./stripe/stripeRouter";
 import { clientPortalRouter } from "./routers/clientPortalRouter";
+import { portalWorkspaceRouter } from "./routers/portalWorkspaceRouter";
 import { clientBillingRouter } from "./routers/clientBillingRouter";
 import { technicianRouter } from "./routers/technicianRouter";
 import { partnerRouter } from "./routers/partnerRouter";
@@ -132,6 +133,7 @@ export const appRouter = router({
   stripe: stripeRouter,
   analytics: analyticsRouter,
   clientPortal: clientPortalRouter,
+  portalWorkspace: portalWorkspaceRouter,
   clientBilling: clientBillingRouter,
   videoStudio: videoStudioRouter,
   cueIntegration: cueIntegrationRouter,

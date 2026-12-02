@@ -40,7 +40,7 @@ async function checkIsAdmin(ctx: TrpcContext): Promise<boolean> {
  * Handles project tracking, messaging, and change requests for clients.
  * Also includes admin procedures for managing projects.
  */
-async function getProjectAnalytics(
+export async function getProjectAnalytics(
   db: NonNullable<Awaited<ReturnType<typeof import("../db").getDb>>>,
   project: Pick<typeof import("../../drizzle/schema").clientProjects.$inferSelect, "id" | "status" | "websiteDomain">,
   accountWebsiteUrl?: string | null,
@@ -727,9 +727,11 @@ export const clientPortalRouter = router({
     }),
 
   // ─── ADMIN: Validate impersonation token and return project data ─────────────
-  getProjectByImpersonationToken: publicProcedure
+  getProjectByImpersonationToken: protectedProcedure
     .input(z.object({ token: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      if (!(await checkIsAdmin(ctx))) throw new TRPCError({ code: "FORBIDDEN" });
+      ctx.res.setHeader("Cache-Control", "private, no-store");
       const { getDb } = await import("../db");
       const { adminImpersonationTokens, clientProjects } = await import("../../drizzle/schema");
       const { eq } = await import("drizzle-orm");
@@ -737,11 +739,11 @@ export const clientPortalRouter = router({
       if (!db) throw new Error("Database not available");
 
       const [row] = await db.select().from(adminImpersonationTokens).where(eq(adminImpersonationTokens.token, input.token)).limit(1);
-      if (!row || new Date() > row.expiresAt) throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid or expired preview token" });
+      if (!row || row.createdByAdminId !== ctx.user.openId || new Date() > row.expiresAt) throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid or expired preview token" });
 
       const [project] = await db.select().from(clientProjects).where(eq(clientProjects.id, row.projectId)).limit(1);
       if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
-      return project;
+      return { ...project, accessToken: null, adminNotes: null };
     }),
 
   // ─── HEATMAP: Record a click event (public — called by tracking snippet) ──────
