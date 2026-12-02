@@ -9,6 +9,7 @@ import {
   bookingAnswers, InsertBookingAnswer,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { notifyStaffOfNewLead } from "./leadSmsNotifications";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -108,8 +109,11 @@ export async function createWizardSubmission(data: Omit<InsertWizardSubmission, 
     throw new Error("Database not available");
   }
 
-  const result = await db.insert(wizardSubmissions).values(data);
-  return { id: Number(result[0].insertId) };
+  const createdAt = new Date();
+  const result = await db.insert(wizardSubmissions).values({ ...data, createdAt });
+  const id = Number(result[0].insertId);
+  await notifyStaffOfNewLead({ ...data, id, createdAt }).catch(() => console.warn(`[Lead SMS] Lead ${id}: staff alerts unavailable.`));
+  return { id };
 }
 
 export async function getAllWizardSubmissions() {

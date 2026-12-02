@@ -132,22 +132,10 @@ describe("sendSms (with mocked fetch)", () => {
       json: async () => ({ id: "msg-123" }),
     } as Response);
 
-    // sendSms uses ENV directly from the already-imported module;
-    // patch ENV inline for this test
-    const envModule = await import("./_core/env");
-    const originalKey = envModule.ENV.eightHundredApiKey;
-    const originalSender = envModule.ENV.eightHundredSenderNumber;
-    (envModule.ENV as Record<string, string>).eightHundredApiKey = "test-key-abc";
-    (envModule.ENV as Record<string, string>).eightHundredSenderNumber = "+18005550100";
-
     const result = await sendSms({
       recipient: "9035551234",
       message: "Test message from FlowSites",
-    });
-
-    // Restore ENV
-    (envModule.ENV as Record<string, string>).eightHundredApiKey = originalKey;
-    (envModule.ENV as Record<string, string>).eightHundredSenderNumber = originalSender;
+    }, { sender: "+18005550100", apiKey: "test-key-abc" });
 
     expect(result.success).toBe(true);
     expect(fetchSpy).toHaveBeenCalledOnce();
@@ -158,7 +146,8 @@ describe("sendSms (with mocked fetch)", () => {
     expect(body.recipient).toBe("+19035551234");
     expect(body.message).toBe("Test message from FlowSites");
     // sender is the configured 800.com number (from ENV)
-    expect(typeof body.sender).toBe("string");
+    expect(body.sender).toBe("+18005550100");
+    expect((callArgs[1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer test-key-abc" });
   });
 
   it("returns failure when 800.com API returns 401", async () => {
@@ -168,19 +157,10 @@ describe("sendSms (with mocked fetch)", () => {
       text: async () => "Unauthorized",
     } as Response);
 
-    const envModule = await import("./_core/env");
-    const originalKey = envModule.ENV.eightHundredApiKey;
-    const originalSender = envModule.ENV.eightHundredSenderNumber;
-    (envModule.ENV as Record<string, string>).eightHundredApiKey = "bad-key";
-    (envModule.ENV as Record<string, string>).eightHundredSenderNumber = "+18005550100";
-
     const result = await sendSms({
       recipient: "9035551234",
       message: "Test",
-    });
-
-    (envModule.ENV as Record<string, string>).eightHundredApiKey = originalKey;
-    (envModule.ENV as Record<string, string>).eightHundredSenderNumber = originalSender;
+    }, { sender: "+18005550100", apiKey: "bad-key" });
 
     expect(result.success).toBe(false);
     expect(result.error).toContain("401");
@@ -192,20 +172,11 @@ describe("sendSms (with mocked fetch)", () => {
       json: async () => ({ id: "msg-456" }),
     } as Response);
 
-    const envModule = await import("./_core/env");
-    const originalKey = envModule.ENV.eightHundredApiKey;
-    const originalSender = envModule.ENV.eightHundredSenderNumber;
-    (envModule.ENV as Record<string, string>).eightHundredApiKey = "test-key";
-    (envModule.ENV as Record<string, string>).eightHundredSenderNumber = "+18005550100";
-
     await sendSms({
       recipient: "9035551234",
       message: "Check this out",
       mediaUrl: "https://example.com/image.jpg",
-    });
-
-    (envModule.ENV as Record<string, string>).eightHundredApiKey = originalKey;
-    (envModule.ENV as Record<string, string>).eightHundredSenderNumber = originalSender;
+    }, { sender: "+18005550100", apiKey: "test-key" });
 
     const callArgs = fetchSpy.mock.calls[0];
     const body = JSON.parse((callArgs[1] as RequestInit).body as string);
