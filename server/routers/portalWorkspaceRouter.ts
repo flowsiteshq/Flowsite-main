@@ -593,6 +593,7 @@ export const portalWorkspaceRouter = router({
       scope.extend({
         pagePath: z.string().max(500),
         days: z.number().int().min(1).max(365),
+        device: z.enum(["all", "desktop", "mobile", "tablet"]).default("all"),
       })
     )
     .query(async ({ ctx, input }) => {
@@ -605,25 +606,46 @@ export const portalWorkspaceRouter = router({
           new Date(Date.now() - input.days * 86400000)
         )
       );
-      const [clicks, pages] = await Promise.all([
-        db
-          .select({
-            xPct: heatmapClicks.xPct,
-            yPct: heatmapClicks.yPct,
-            deviceType: heatmapClicks.deviceType,
-          })
-          .from(heatmapClicks)
-          .where(and(filter, eq(heatmapClicks.pagePath, input.pagePath)))
-          .orderBy(desc(heatmapClicks.createdAt))
-          .limit(5000),
-        db
-          .select({ pagePath: heatmapClicks.pagePath, count: count() })
-          .from(heatmapClicks)
-          .where(filter)
-          .groupBy(heatmapClicks.pagePath)
-          .orderBy(desc(count()))
-          .limit(20),
-      ]);
+      const selected = and(
+        filter,
+        eq(heatmapClicks.pagePath, input.pagePath),
+        input.device === "all"
+          ? undefined
+          : eq(heatmapClicks.deviceType, input.device)
+      );
+      const [clicks, pages, [total], [lastClick], [lastView]] =
+        await Promise.all([
+          db
+            .select({
+              xPct: heatmapClicks.xPct,
+              yPct: heatmapClicks.yPct,
+              deviceType: heatmapClicks.deviceType,
+            })
+            .from(heatmapClicks)
+            .where(selected)
+            .orderBy(desc(heatmapClicks.createdAt))
+            .limit(5000),
+          db
+            .select({ pagePath: heatmapClicks.pagePath, count: count() })
+            .from(heatmapClicks)
+            .where(filter)
+            .groupBy(heatmapClicks.pagePath)
+            .orderBy(desc(count()))
+            .limit(100),
+          db.select({ total: count() }).from(heatmapClicks).where(selected),
+          db
+            .select({ recordedAt: heatmapClicks.createdAt })
+            .from(heatmapClicks)
+            .where(eq(heatmapClicks.projectId, project.id))
+            .orderBy(desc(heatmapClicks.createdAt))
+            .limit(1),
+          db
+            .select({ recordedAt: pageViews.createdAt })
+            .from(pageViews)
+            .where(eq(pageViews.projectId, project.id))
+            .orderBy(desc(pageViews.createdAt))
+            .limit(1),
+        ]);
       const websiteUrl = project.websiteDomain
         ? /^https?:\/\//i.test(project.websiteDomain)
           ? project.websiteDomain
@@ -632,9 +654,9 @@ export const portalWorkspaceRouter = router({
       return {
         clicks,
         pages,
-        totalClicks:
-          pages.find(page => page.pagePath === input.pagePath)?.count ??
-          clicks.length,
+        totalClicks: Number(total?.total ?? 0),
+        lastClick: lastClick?.recordedAt ?? null,
+        lastView: lastView?.recordedAt ?? null,
         websiteUrl,
       };
     }),
