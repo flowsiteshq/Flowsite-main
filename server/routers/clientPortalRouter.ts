@@ -1,3 +1,4 @@
+import { assertStrictAdminAccess } from "../adminCommandCenterAuth";
 import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -39,7 +40,125 @@ async function checkIsAdmin(ctx: TrpcContext): Promise<boolean> {
  * Handles project tracking, messaging, and change requests for clients.
  * Also includes admin procedures for managing projects.
  */
+async function getProjectAnalytics(
+  db: NonNullable<Awaited<ReturnType<typeof import("../db").getDb>>>,
+  project: Pick<typeof import("../../drizzle/schema").clientProjects.$inferSelect, "id" | "status" | "websiteDomain">,
+  accountWebsiteUrl?: string | null,
+) {
+  const { changeRequests, projectMessages } = await import("../../drizzle/schema");
+  const { eq, and, gte, count } = await import("drizzle-orm");
+  const rawUrl = accountWebsiteUrl ?? project.websiteDomain ?? null;
+  const websiteUrl = rawUrl
+    ? rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`
+    : null;
+
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const [requestCount] = await db
+    .select({ total: count() })
+    .from(changeRequests)
+    .where(and(eq(changeRequests.projectId, project.id), gte(changeRequests.createdAt, thirtyDaysAgo)));
+
+  const [messageCount] = await db
+    .select({ total: count() })
+    .from(projectMessages)
+    .where(and(eq(projectMessages.projectId, project.id), gte(projectMessages.createdAt, thirtyDaysAgo)));
+
+  let pagespeed: {
+    performance: number | null;
+    seo: number | null;
+    accessibility: number | null;
+    bestPractices: number | null;
+    loadTime: number | null;
+    issues: Array<{ title: string; description: string; severity: string }>;
+    recommendations: string[];
+  } | null = null;
+
+  if (websiteUrl) {
+    try {
+      const { analyzeWebsite } = await import("../pagespeed");
+      const result = await analyzeWebsite(websiteUrl);
+      pagespeed = {
+        performance: result.performance,
+        seo: result.seo,
+        accessibility: result.accessibility,
+        bestPractices: result.bestPractices,
+        loadTime: result.loadTime,
+        issues: result.issues,
+        recommendations: result.recommendations,
+      };
+    } catch {
+      // PageSpeed unavailable — return null scores
+    }
+  }
+
+  return {
+    websiteUrl,
+    hasWebsite: !!websiteUrl,
+    pagespeed,
+    activity: {
+      changeRequestsLast30Days: requestCount?.total ?? 0,
+      messagesLast30Days: messageCount?.total ?? 0,
+    },
+    projectStatus: project.status,
+    analyzedAt: new Date().toISOString(),
+  };
+}
+
 export const clientPortalRouter = router({
+  getAdminDashboardPreview: publicProcedure
+    .input(z.object({ accountId: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      await assertStrictAdminAccess(ctx);
+      ctx.res.setHeader("Cache-Control", "private, no-store");
+      const { getDb } = await import("../db");
+      const { clientAccounts, clientProjects, changeRequests, featureUpgradeRequests, projectMessages, clientInvoices } =
+        await import("../../drizzle/schema");
+      const { and, asc, desc, eq, isNull } = await import("drizzle-orm");
+      const db = await getDb();
+      if (!db) throw new Error("Database not available");
+
+      const [record] = await db
+        .select({ websiteUrl: clientAccounts.websiteUrl, project: {
+          id: clientProjects.id,
+          websiteDomain: clientProjects.websiteDomain,
+          previewUrl: clientProjects.previewUrl,
+          status: clientProjects.status,
+          monthlyPrice: clientProjects.monthlyPrice,
+          setupFee: clientProjects.setupFee,
+          clientName: clientProjects.clientName,
+          clientEmail: clientProjects.clientEmail,
+          currentStage: clientProjects.currentStage,
+          stageProgress: clientProjects.stageProgress,
+          updatedAt: clientProjects.updatedAt,
+          clientMessage: clientProjects.clientMessage,
+          githubRepos: clientProjects.githubRepos,
+          businessName: clientProjects.businessName,
+          packageName: clientProjects.packageName,
+        } })
+        .from(clientAccounts)
+        .innerJoin(clientProjects, eq(clientAccounts.projectId, clientProjects.id))
+        .where(and(eq(clientAccounts.id, input.accountId), isNull(clientAccounts.removedAt), isNull(clientProjects.portalAccessRevokedAt)))
+        .limit(1);
+      if (!record) throw new TRPCError({ code: "NOT_FOUND", message: "No client dashboard is linked to this account." });
+
+      const { project } = record;
+      const [requests, upgrades, messages, invoices, analytics] = await Promise.all([
+        db.select().from(changeRequests).where(eq(changeRequests.projectId, project.id)).orderBy(desc(changeRequests.createdAt)),
+        db.select().from(featureUpgradeRequests).where(eq(featureUpgradeRequests.projectId, project.id)).orderBy(desc(featureUpgradeRequests.createdAt)),
+        db.select().from(projectMessages).where(eq(projectMessages.projectId, project.id)).orderBy(asc(projectMessages.createdAt)),
+        db.select({
+          id: clientInvoices.id,
+          invoiceNumber: clientInvoices.invoiceNumber,
+          periodStart: clientInvoices.periodStart,
+          periodEnd: clientInvoices.periodEnd,
+          status: clientInvoices.status,
+          totalAmountCents: clientInvoices.totalAmountCents,
+        }).from(clientInvoices).where(eq(clientInvoices.clientAccountId, input.accountId)).orderBy(desc(clientInvoices.createdAt)).limit(50),
+        getProjectAnalytics(db, project, record.websiteUrl),
+      ]);
+      return { project: { ...project, accessToken: null }, requests, upgrades, messages, invoices, analytics };
+    }),
 
   // ─── CLIENT: Get my project ─────────────────────────────────────────────────
   getMyProject: protectedProcedure.query(async ({ ctx }) => {
@@ -533,8 +652,8 @@ export const clientPortalRouter = router({
   // ─── CLIENT: Get real analytics (PageSpeed + DB activity) ─────────────────
   getAnalytics: protectedProcedure.query(async ({ ctx }) => {
     const { getDb } = await import("../db");
-    const { clientProjects, changeRequests, projectMessages, clientAccounts } = await import("../../drizzle/schema");
-    const { eq, and, gte, count } = await import("drizzle-orm");
+    const { clientProjects, clientAccounts } = await import("../../drizzle/schema");
+    const { eq } = await import("drizzle-orm");
     const db = await getDb();
     if (!db) throw new Error("Database not available");
 
@@ -552,62 +671,8 @@ export const clientPortalRouter = router({
       .where(eq(clientAccounts.clientOpenId, ctx.user.openId))
       .limit(1);
 
-    const rawUrl = account?.websiteUrl ?? project.websiteDomain ?? null;
-    const websiteUrl = rawUrl
-      ? rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`
-      : null;
+    return getProjectAnalytics(db, project, account?.websiteUrl);
 
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
-    const [requestCount] = await db
-      .select({ total: count() })
-      .from(changeRequests)
-      .where(and(eq(changeRequests.projectId, project.id), gte(changeRequests.createdAt, thirtyDaysAgo)));
-
-    const [messageCount] = await db
-      .select({ total: count() })
-      .from(projectMessages)
-      .where(and(eq(projectMessages.projectId, project.id), gte(projectMessages.createdAt, thirtyDaysAgo)));
-
-    let pagespeed: {
-      performance: number | null;
-      seo: number | null;
-      accessibility: number | null;
-      bestPractices: number | null;
-      loadTime: number | null;
-      issues: Array<{ title: string; description: string; severity: string }>;
-      recommendations: string[];
-    } | null = null;
-
-    if (websiteUrl) {
-      try {
-        const { analyzeWebsite } = await import("../pagespeed");
-        const result = await analyzeWebsite(websiteUrl);
-        pagespeed = {
-          performance: result.performance,
-          seo: result.seo,
-          accessibility: result.accessibility,
-          bestPractices: result.bestPractices,
-          loadTime: result.loadTime,
-          issues: result.issues,
-          recommendations: result.recommendations,
-        };
-      } catch {
-        // PageSpeed unavailable — return null scores
-      }
-    }
-
-    return {
-      websiteUrl,
-      hasWebsite: !!websiteUrl,
-      pagespeed,
-      activity: {
-        changeRequestsLast30Days: requestCount?.total ?? 0,
-        messagesLast30Days: messageCount?.total ?? 0,
-      },
-      projectStatus: project.status,
-      analyzedAt: new Date().toISOString(),
-    };
   }),
 
   // ─── CLIENT: Claim project via access token ──────────────────────────────────
