@@ -1294,10 +1294,10 @@ type MainTab = "articles" | "lessons" | "decks" | "documents";
 
 const KNOWLEDGE_DOCUMENTS = [
   {
-    title: "FlowSites Website Consultation",
-    description: "Source consultation document covering the FlowSites website strategy, services, and client discovery process.",
-    fileName: "FlowSites_Website_Consultation(1).pdf",
-    url: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/dndLyIJsSWvvEoCw.pdf",
+    title: "FlowSites Presentation Deck",
+    description: "Full cinematic presentation covering FlowSites strategy, upgraded business systems, AI automation, and service offerings.",
+    fileName: "FlowSites_Presentation_Full_Cinematic_Upgrade.pdf",
+    url: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/VSJgzzflsSJDcuiq.pdf",
   },
 ] as const;
 
@@ -1499,7 +1499,7 @@ export default function KnowledgeCenter({ embedded = false }: { embedded?: boole
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900 transition-colors"
                 >
-                  Open consultation PDF <ExternalLink size={15} />
+                  Open presentation PDF <ExternalLink size={15} />
                 </a>
               </article>
             ))}
