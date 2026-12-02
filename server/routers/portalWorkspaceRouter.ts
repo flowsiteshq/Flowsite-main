@@ -25,6 +25,7 @@ import {
   portalWebsiteLeads,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { checkMyDojoSite } from "../myDojoTraffic";
 import { assertStrictAdminAccess } from "../adminCommandCenterAuth";
 import type { TrpcContext } from "../_core/context";
 import { ENV } from "../_core/env";
@@ -202,8 +203,8 @@ export const portalWorkspaceRouter = router({
               .select({ date: day.as("day"), views: count() })
               .from(pageViews)
               .where(views)
-              .groupBy(sql.identifier("day"))
-              .orderBy(sql.identifier("day")),
+              .groupBy(sql`${sql.identifier("day")}`)
+              .orderBy(sql`${sql.identifier("day")}`),
             db
               .select({
                 views: count(),
@@ -263,6 +264,7 @@ export const portalWorkspaceRouter = router({
         websiteDomain: project.websiteDomain,
         previewUrl: project.previewUrl,
         role,
+        siteCheck: await checkMyDojoSite(project.websiteDomain ?? null),
         daily: Array.from({ length: input.days }, (_, offset) => {
           const date = new Date(since.getTime() + offset * 86400000)
             .toISOString()
