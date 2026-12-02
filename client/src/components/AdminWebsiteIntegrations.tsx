@@ -11,7 +11,10 @@ const formatDate = (value: Date | null) =>
   value ? new Date(value).toLocaleString() : "Waiting for data";
 
 export function AdminWebsiteIntegrations({ accountId }: { accountId: number }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get("integrations") === "1"
+  );
   const [copied, setCopied] = useState("");
   const query = trpc.portalWorkspace.trackingStatus.useQuery(
     { accountId },

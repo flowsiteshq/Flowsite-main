@@ -7,6 +7,7 @@ import { getDb } from "./db";
 import { portalWorkspaceRouter } from "./routers/portalWorkspaceRouter";
 import {
   clientProjects,
+  heatmapClicks,
   portalTeamMembers,
   pageViews,
   portalWebsiteLeads,
@@ -79,6 +80,59 @@ describe("client portal workspace authorization", () => {
       caller.setLeadStatus({ projectId: 17, leadId: 12, status: "closed" })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("filters heatmap clicks by device before applying the sample cap", async () => {
+    const dialect = new MySqlDialect();
+    const filters: unknown[][] = [];
+    const recordedAt = new Date();
+    const select = vi.fn((fields?: Record<string, unknown>) => ({
+      from: (table: unknown) => ({
+        where: (condition: SQL) => {
+          if (table === heatmapClicks)
+            filters.push(dialect.sqlToQuery(condition).params);
+          const rows =
+            table === portalTeamMembers
+              ? [{ projectId: 17 }]
+              : table === clientProjects
+                ? [{ id: 17, websiteDomain: "example.com" }]
+                : fields?.total
+                  ? [{ total: 8000 }]
+                  : fields?.xPct
+                    ? [{ xPct: 0.5, yPct: 0.5, deviceType: "mobile" }]
+                    : fields?.pagePath
+                      ? [{ pagePath: "/services", count: 9000 }]
+                      : [{ recordedAt }];
+          const result = Promise.resolve(rows);
+          const ordered = () => ({ limit: () => result });
+          return Object.assign(result, {
+            limit: () => result,
+            orderBy: ordered,
+            groupBy: () => ({ orderBy: ordered }),
+          });
+        },
+      }),
+    }));
+    installDb({ select });
+    const caller = portalWorkspaceRouter.createCaller(
+      context({ flowsites_team_viewer: "viewer-secret" })
+    );
+    await expect(
+      caller.heatmap({
+        teamProjectId: 17,
+        pagePath: "/services",
+        days: 30,
+        device: "mobile",
+      })
+    ).resolves.toMatchObject({
+      clicks: [{ xPct: 0.5, yPct: 0.5, deviceType: "mobile" }],
+      totalClicks: 8000,
+      pages: [{ pagePath: "/services", count: 9000 }],
+      lastClick: recordedAt,
+      lastView: recordedAt,
+    });
+    expect(filters.filter(params => params.includes("mobile"))).toHaveLength(2);
+    expect(filters.every(params => params.includes(17))).toBe(true);
   });
 
   it("keeps Overview usable when traffic queries fail", async () => {
