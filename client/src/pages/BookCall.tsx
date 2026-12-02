@@ -122,11 +122,15 @@ export default function BookCall() {
 
   const [form, setForm] = useState(() => {
     const params = new URLSearchParams(window.location.search);
+    let saved: Record<string, string> = {};
+    if (params.get("from") === "free-website-offer") {
+      try { saved = JSON.parse(sessionStorage.getItem("flowsites-offer-booking") || "{}") || {}; } catch { /* Allow manual entry. */ }
+    }
     return {
-      guestName: params.get("name") ?? "",
-      guestEmail: params.get("email") ?? "",
-      guestPhone: params.get("phone") ?? "",
-      businessName: params.get("business") ?? "",
+      guestName: params.get("name") ?? saved.guestName ?? "",
+      guestEmail: params.get("email") ?? saved.guestEmail ?? "",
+      guestPhone: params.get("phone") ?? saved.guestPhone ?? "",
+      businessName: params.get("business") ?? saved.businessName ?? "",
       notes: params.get("notes") ?? "",
     };
   });
@@ -160,6 +164,9 @@ export default function BookCall() {
       setConfirmationCode(data.confirmationCode);
       setMeetUrl(data.meetUrl ?? null);
       setStep("confirmed");
+      if (new URLSearchParams(window.location.search).get("from") === "free-website-offer") {
+        try { sessionStorage.removeItem("flowsites-offer-booking"); } catch { /* Storage may be disabled. */ }
+      }
     },
     onError: err => {
       setFormError(err.message);
