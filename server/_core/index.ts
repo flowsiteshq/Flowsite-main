@@ -113,6 +113,15 @@ async function startServer() {
   // Future Cue phone-agent tools: separate scoped key; no session or Cue key is accepted.
   registerElevenLabsIntegrationToolRoutes(app);
 
+  // Client websites send anonymous click events across origins. No session credentials are accepted.
+  app.use("/api/trpc/clientPortal.recordHeatmapClick", (req, res, next) => {
+    res.set("Access-Control-Allow-Origin", "*");
+    res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.set("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+    next();
+  });
+
   // tRPC API
   app.use(
     "/api/trpc",

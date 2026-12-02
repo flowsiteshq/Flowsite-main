@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { getLoginUrl } from "@/const";
 import { Link } from "wouter";
 import {
   Globe, BarChart3, Zap, Search, Users, Image, FileText, BookOpen,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { CORE_ADDONS, AUTO_ADDONS, INDUSTRY_ADDONS, ALL_ADDONS, fmt, type AddOn } from "@/lib/addons";
 import { HeatmapTab } from "@/components/HeatmapTab";
+import { PortalOverview, PortalLeads, PortalCampaigns, PortalTeam, WebsiteWorkspace, portalWebsiteUrl } from "@/components/PortalWorkspace";
 
 // ─── Build stages ─────────────────────────────────────────────────────────────
 const STAGES = [
@@ -42,34 +42,6 @@ const CR_STATUS_CONFIG = {
   declined:    { label: "Declined",        color: "bg-red-50 text-red-600 border-red-200" },
 };
 
-// ─── Sparkline SVG ─────────────────────────────────────────────────────────────
-function Sparkline({ data, color }: { data: number[]; color: string }) {
-  const max = Math.max(...data);
-  const min = Math.min(...data);
-  const range = max - min || 1;
-  const w = 80; const h = 32;
-  const pts = data.map((v, i) => {
-    const x = (i / (data.length - 1)) * w;
-    const y = h - ((v - min) / range) * h;
-    return `${x},${y}`;
-  });
-  const path = `M ${pts.join(" L ")}`;
-  const area = `M ${pts[0]} L ${pts.join(" L ")} L ${w},${h} L 0,${h} Z`;
-  const gradId = `sg-${color.replace("#", "")}`;
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible">
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#${gradId})`} />
-      <path d={path} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 // ─── Circular Score ────────────────────────────────────────────────────────────
 function CircularScore({ score, label, color }: { score: number; label: string; color: string }) {
   const r = 28; const circ = 2 * Math.PI * r;
@@ -91,34 +63,6 @@ function CircularScore({ score, label, color }: { score: number; label: string; 
 }
 
 // ─── Donut Chart ───────────────────────────────────────────────────────────────
-function DonutChart({ segments }: { segments: { label: string; value: number; color: string }[] }) {
-  const total = segments.reduce((s, x) => s + x.value, 0);
-  let cumulative = 0;
-  const r = 50; const cx = 60; const cy = 60;
-  const paths = segments.map((seg) => {
-    const startAngle = (cumulative / total) * 2 * Math.PI - Math.PI / 2;
-    cumulative += seg.value;
-    const endAngle = (cumulative / total) * 2 * Math.PI - Math.PI / 2;
-    const x1 = cx + r * Math.cos(startAngle); const y1 = cy + r * Math.sin(startAngle);
-    const x2 = cx + r * Math.cos(endAngle); const y2 = cy + r * Math.sin(endAngle);
-    const largeArc = seg.value / total > 0.5 ? 1 : 0;
-    return (
-      <path key={seg.label}
-        d={`M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`}
-        fill={seg.color} stroke="white" strokeWidth="2" />
-    );
-  });
-  return (
-    <svg viewBox="0 0 120 120" className="w-28 h-28">
-      {paths}
-      <circle cx={cx} cy={cy} r={r * 0.55} fill="white" />
-      <text x={cx} y={cy - 4} textAnchor="middle" fill="#1f2937" fontSize="10" fontWeight="700">{total.toLocaleString()}</text>
-      <text x={cx} y={cy + 9} textAnchor="middle" fill="#6b7280" fontSize="7">Total Visits</text>
-    </svg>
-  );
-}
-
-// ─── Change Request Form ───────────────────────────────────────────────────────
 function ChangeRequestForm({ onSuccess, projectId }: { onSuccess: () => void; projectId: number }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -195,7 +139,7 @@ function ChangeRequestForm({ onSuccess, projectId }: { onSuccess: () => void; pr
 }
 
 // ─── Setup Fee Payment Card ──────────────────────────────────────────────────
-function SetupFeeCard({ setupFee, projectId, adminPreviewToken, accessToken }: { setupFee: number; projectId: number; adminPreviewToken?: string; accessToken?: string }) {
+function SetupFeeCard({ setupFee, projectId, accessToken }: { setupFee: number; projectId: number; accessToken?: string }) {
   const checkoutMutation = trpc.clientPortalAuth.createSetupFeeCheckout.useMutation({
     onSuccess: (data) => {
       if (data.checkoutUrl) window.location.href = data.checkoutUrl;
@@ -208,7 +152,7 @@ function SetupFeeCard({ setupFee, projectId, adminPreviewToken, accessToken }: {
       <p className="text-2xl font-bold text-red-700">${setupFee.toLocaleString()}</p>
       <p className="text-xs text-red-500 mt-1">Outstanding balance</p>
       <button
-        onClick={() => checkoutMutation.mutate({ projectId, origin: window.location.origin, adminPreviewToken, accessToken })}
+        onClick={() => checkoutMutation.mutate({ projectId, origin: window.location.origin, accessToken })}
         disabled={checkoutMutation.isPending}
         className="mt-3 w-full py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5"
       >
@@ -223,59 +167,29 @@ function SetupFeeCard({ setupFee, projectId, adminPreviewToken, accessToken }: {
 }
 
 // ─── Nav items ─────────────────────────────────────────────────────────────────
-type NavId = "website" | "progress" | "analytics" | "heatmap" | "performance" | "seo" | "leads" | "media" | "pages" | "blog" | "payments" | "invoices" | "domains" | "messages" | "requests" | "new-request" | "add-features" | "settings";
+type NavId = "overview" | "team" | "campaigns" | "website" | "progress" | "analytics" | "heatmap" | "performance" | "seo" | "leads" | "media" | "pages" | "blog" | "payments" | "invoices" | "domains" | "messages" | "requests" | "new-request" | "add-features" | "settings";
 const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType; badge?: string }[] = [
-  { id: "website",      label: "My Website",        icon: Globe },
-  { id: "progress",     label: "Build Progress",     icon: Activity },
-  { id: "analytics",    label: "Analytics",          icon: BarChart3 },
-  { id: "heatmap",      label: "Click Heatmap",       icon: MousePointer2 },
-  { id: "performance",  label: "Performance",        icon: Zap },
-  { id: "seo",          label: "SEO",                icon: Search },
-  { id: "leads",        label: "Leads",              icon: Users },
-  { id: "media",        label: "Media",              icon: Image },
-  { id: "pages",        label: "Pages",              icon: FileText },
-  { id: "blog",         label: "Blog",               icon: BookOpen },
-  { id: "payments",     label: "Payments",           icon: CreditCard },
-  { id: "invoices",     label: "Invoices",           icon: Receipt },
-  { id: "domains",      label: "Domains & Security", icon: Shield },
-  { id: "messages",     label: "Messages",           icon: MessageSquare },
+  { id: "overview", label: "Overview", icon: Activity },
+  { id: "website", label: "Website", icon: Globe },
+  { id: "leads", label: "Leads", icon: Users },
+  { id: "progress", label: "Build progress", icon: Rocket },
+  { id: "performance", label: "Website health", icon: Shield },
+  { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "heatmap", label: "Heatmap", icon: MousePointer2 },
+  { id: "campaigns", label: "Campaigns", icon: TrendingUp },
+  { id: "invoices", label: "Invoices", icon: Receipt },
+  { id: "messages", label: "Messages", icon: MessageSquare },
+  { id: "team", label: "Team", icon: Users },
   { id: "requests",     label: "Change Requests",    icon: Edit3 },
   { id: "new-request",  label: "New Request",        icon: Plus },
   { id: "add-features", label: "Add Features",       icon: Sparkles },
+  { id: "seo", label: "SEO", icon: Search },
+  { id: "media", label: "Media", icon: Image },
+  { id: "pages", label: "Pages", icon: FileText },
+  { id: "blog", label: "Blog", icon: BookOpen },
+  { id: "payments", label: "Payments", icon: CreditCard },
+  { id: "domains", label: "Domains & Security", icon: Shield },
   { id: "settings",     label: "Settings",           icon: Settings },
-];
-
-// ─── Static demo data ──────────────────────────────────────────────────────────
-const SPARKLINE_VIEWS    = [3200,3800,3500,4100,3900,4500,4200,5100,4800,5400,5200,5800,6100,5900];
-const SPARKLINE_VISITORS = [1200,1400,1300,1600,1500,1800,1700,2000,1900,2100,2000,2200,2400,2300];
-const SPARKLINE_LEADS    = [18,22,19,25,23,28,26,31,29,34,32,37,40,38];
-const SPARKLINE_SESSION  = [180,200,190,210,205,220,215,230,225,240,235,245,250,248];
-const TOP_PAGES = [
-  { page: "/",         views: 8456, visitors: 4231 },
-  { page: "/services", views: 4231, visitors: 2123 },
-  { page: "/about",    views: 2123, visitors: 1023 },
-  { page: "/contact",  views: 1234, visitors: 768  },
-  { page: "/blog",     views: 1023, visitors: 432  },
-];
-const ACTIVITY_ITEMS = [
-  { icon: Users,      color: "#3b82f6", label: "New lead captured",    sub: "Contact form submission",  time: "May 6, 9:15 AM",  amount: null },
-  { icon: CreditCard, color: "#10b981", label: "Payment received",      sub: "Invoice #INV-2026-001",    time: "May 6, 8:45 AM",  amount: "$199.00" },
-  { icon: Globe,      color: "#8b5cf6", label: "Site published",        sub: "yourwebsite.com",          time: "May 5, 3:20 PM",  amount: null },
-  { icon: Receipt,    color: "#f59e0b", label: "Invoice generated",     sub: "Invoice #INV-2026-002",    time: "May 5, 10:10 AM", amount: null },
-  { icon: Image,      color: "#ec4899", label: "Media uploaded",        sub: "homepage-banner.jpg",      time: "May 4, 2:30 PM",  amount: null },
-];
-const TRAFFIC_SOURCES = [
-  { label: "Organic Search", value: 45.2, color: "#3b82f6" },
-  { label: "Direct",         value: 28.1, color: "#8b5cf6" },
-  { label: "Referral",       value: 15.3, color: "#f59e0b" },
-  { label: "Social Media",   value: 7.8,  color: "#10b981" },
-  { label: "Email",          value: 3.6,  color: "#ec4899" },
-];
-const AI_SUGGESTIONS = [
-  { icon: Zap,          color: "#3b82f6", text: "Your website speed improved by 18% this week" },
-  { icon: Search,       color: "#8b5cf6", text: "3 new SEO opportunities detected on /services" },
-  { icon: AlertCircle,  color: "#f59e0b", text: "2 broken links detected — click to fix" },
-  { icon: TrendingUp,   color: "#10b981", text: "Homepage converting 22% better this week" },
 ];
 
 // ─── Main Component ────────────────────────────────────────────────────────────
@@ -306,8 +220,7 @@ export default function ClientPortal() {
   });
   const isPortalAuth = !isAdminPreview && !!portalMeQuery.data;
   const isAnyAuth = isAdminPreview || isAuthenticated || isPortalAuth;
-  const [activeNav, setActiveNav] = useState<NavId>("website");
-  const [mobileView, setMobileView] = useState(false);
+  const [activeNav, setActiveNav] = useState<NavId>("overview");
   const [upgradeCart, setUpgradeCart] = useState<AddOn[]>([]);
   const [upgradeNotes, setUpgradeNotes] = useState("");
   const [upgradeSubmitted, setUpgradeSubmitted] = useState(false);
@@ -383,6 +296,11 @@ export default function ClientPortal() {
     { enabled: isPortalAuth && !!portalProjectQuery.data?.id, refetchInterval: 15000 }
   );
 
+  const sessionHealthQuery = trpc.portalWorkspace.health.useQuery(
+    { projectId: portalProjectQuery.data?.id },
+    { enabled: isPortalAuth && !!portalProjectQuery.data?.id && (activeNav === "overview" || activeNav === "performance"), retry: false, staleTime: 300000, refetchOnWindowFocus: false },
+  );
+
   // Unified queries (admin preview > portal session > Manus OAuth)
   const projectQuery = isAccountPreview
     ? { data: accountPreview?.project, isLoading: accountPreviewQuery.isLoading }
@@ -391,9 +309,9 @@ export default function ClientPortal() {
   const upgradeRequestsQuery = isPortalAuth ? portalUpgradeRequestsQuery : oauthUpgradeRequestsQuery;
   const messagesQuery = isPortalAuth ? portalMessagesQuery : oauthMessagesQuery;
   const analyticsQuery = isAccountPreview
-    ? { data: accountPreview?.analytics, isLoading: accountPreviewQuery.isLoading }
+    ? { data: accountPreview?.analytics, isLoading: accountPreviewQuery.isLoading, isFetching: accountPreviewQuery.isFetching }
     : isPortalAuth
-    ? ({ data: null, isLoading: false } as any)
+    ? sessionHealthQuery
     : oauthAnalyticsQuery;
 
   // Mutations — use session-based versions when portal auth
@@ -503,10 +421,10 @@ export default function ClientPortal() {
   }
 
   // ── Derived values ─────────────────────────────────────────────────────────
-  const websiteUrl = project.websiteDomain
-    ? (project.websiteDomain.startsWith("http") ? project.websiteDomain : `https://${project.websiteDomain}`)
-    : project.previewUrl ?? null;
-  const displayUrl = project.websiteDomain ?? project.previewUrl ?? "yourwebsite.com";
+  const websiteUrl = portalWebsiteUrl(project.websiteDomain, project.previewUrl);
+  const displayUrl = project.websiteDomain ?? websiteUrl;
+  const scope = isAccountPreview ? { previewAccountId } : { projectId: project.id };
+  const legacyPreview = isAdminPreview && !isAccountPreview;
   const isLive = project.status === "maintenance";
   const planPrice = project.monthlyPrice ? `$${project.monthlyPrice.toLocaleString()}/mo` : null;
   const setupFeeOwed = (project.setupFee && project.setupFee > 0) ? project.setupFee : null;
@@ -524,7 +442,7 @@ export default function ClientPortal() {
   const toggleCart = (addon: AddOn) => setUpgradeCart((prev) => isInCart(addon.id) ? prev.filter((a) => a.id !== addon.id) : [...prev, addon]);
   const cartTotal = upgradeCart.reduce((s, a) => s + a.price, 0);
   const handleSubmitUpgrades = () => {
-    if (isAccountPreview || !project?.id || upgradeCart.length === 0) return;
+    if (isAdminPreview || !project?.id || upgradeCart.length === 0) return;
     upgradeCart.forEach((addon) => {
       requestUpgradeMutation.mutate({ projectId: project.id, featureId: addon.id, featureLabel: addon.label, featurePrice: addon.price, clientNotes: upgradeNotes || undefined });
     });
@@ -541,310 +459,15 @@ export default function ClientPortal() {
 
   // ── Render content by nav ──────────────────────────────────────────────────
   const renderContent = () => {
-    // ── MY WEBSITE (overview dashboard) ──────────────────────────────────────
-    if (activeNav === "website") {
-      return (
-        <div className="space-y-5">
-          {/* Row 1: Preview + KPIs */}
-          <div className="flex gap-5">
-            {/* Website Preview Hero */}
-            <div className="flex-1 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="bg-gray-50 border-b border-gray-100 px-4 py-2.5 flex items-center gap-3">
-                <div className="flex gap-1.5">
-                  <div className="w-3 h-3 rounded-full bg-red-400" />
-                  <div className="w-3 h-3 rounded-full bg-amber-400" />
-                  <div className="w-3 h-3 rounded-full bg-green-400" />
-                </div>
-                <div className="flex-1 bg-white rounded-lg px-3 py-1 text-xs text-gray-400 border border-gray-200 flex items-center gap-1.5">
-                  <Lock size={10} className="text-green-500" />{displayUrl}
-                </div>
-                <button onClick={() => setMobileView(!mobileView)}
-                  className={`p-1.5 rounded-lg transition-colors ${mobileView ? "bg-blue-100 text-blue-600" : "text-gray-400 hover:bg-gray-100"}`}>
-                  {mobileView ? <Smartphone size={13} /> : <Monitor size={13} />}
-                </button>
-                <button onClick={refetchAll} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 transition-colors">
-                  <RefreshCw size={13} />
-                </button>
-              </div>
-              <div className={`relative bg-gray-100 overflow-hidden ${mobileView ? "flex justify-center py-4" : ""}`} style={{ height: "280px" }}>
-                {websiteUrl ? (
-                  <div className={`${mobileView ? "w-[375px] h-full rounded-xl overflow-hidden shadow-xl border border-gray-200" : "w-full h-full"}`}>
-                    <iframe src={websiteUrl} className="w-full h-full border-0 pointer-events-none" title="Website Preview" loading="lazy" />
-                  </div>
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center mx-auto mb-3">
-                        <Globe size={24} className="text-blue-400" />
-                      </div>
-                      <p className="text-sm font-semibold text-gray-600">Website preview</p>
-                      <p className="text-xs text-gray-400 mt-1">Available once your site goes live</p>
-                    </div>
-                  </div>
-                )}
-                {websiteUrl && (
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end justify-center pb-4 gap-3">
-                    <a href={websiteUrl} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-gray-800 text-xs font-semibold shadow-lg hover:shadow-xl transition-shadow">
-                      <ExternalLink size={12} /> View Live Site
-                    </a>
-                    <button className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-gray-800 text-xs font-semibold shadow-lg hover:shadow-xl transition-shadow">
-                      <Edit3 size={12} /> Edit Website
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div className="px-4 py-3 flex items-center justify-between border-t border-gray-100">
-                <p className="text-xs text-gray-400">Last updated: {new Date(project.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</p>
-                <div className="flex items-center gap-2">
-                  {websiteUrl && (
-                    <a href={websiteUrl} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
-                      <ExternalLink size={11} /> View Live Site
-                    </a>
-                  )}
-                  <button onClick={() => setActiveNav("requests")}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
-                    <Edit3 size={11} /> Request Edit
-                  </button>
-                  <button className="p-1.5 rounded-lg border border-gray-200 text-gray-400 hover:bg-gray-50 transition-colors">
-                    <MoreHorizontal size={13} />
-                  </button>
-                </div>
-              </div>
-            </div>
-            {/* KPI Cards */}
-            <div className="grid grid-cols-2 gap-3 w-[280px] shrink-0">
-              {[
-                { label: "Page Views",     value: "21,458", delta: "+12.5%", color: "#3b82f6", icon: Eye,          data: SPARKLINE_VIEWS },
-                { label: "Visitors",       value: "8,145",  delta: "+8.3%",  color: "#8b5cf6", icon: Users,        data: SPARKLINE_VISITORS },
-                { label: "Leads Captured", value: "142",    delta: "+15.8%", color: "#10b981", icon: MousePointer, data: SPARKLINE_LEADS },
-                { label: "Avg. Session",   value: "3m 42s", delta: "+5.7%",  color: "#f59e0b", icon: Clock,        data: SPARKLINE_SESSION },
-              ].map((kpi) => {
-                const Icon = kpi.icon;
-                return (
-                  <div key={kpi.label} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor: kpi.color + "18" }}>
-                        <Icon size={13} style={{ color: kpi.color }} />
-                      </div>
-                      <span className="text-xs font-semibold text-green-500 flex items-center gap-0.5">
-                        <TrendingUp size={11} />{kpi.delta}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-xl font-bold text-gray-900 leading-none">{kpi.value}</p>
-                      <p className="text-xs text-gray-400 mt-1">{kpi.label}</p>
-                    </div>
-                    <Sparkline data={kpi.data} color={kpi.color} />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* AI Suggestions */}
-          <div className="bg-gradient-to-r from-blue-50 via-purple-50 to-pink-50 rounded-2xl border border-blue-100 p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
-                <Sparkles size={12} className="text-white" />
-              </div>
-              <span className="text-sm font-semibold text-gray-800">AI Website Insights</span>
-            </div>
-            <div className="grid grid-cols-4 gap-3">
-              {AI_SUGGESTIONS.map((s, i) => {
-                const Icon = s.icon;
-                return (
-                  <div key={i} className="flex items-start gap-2 bg-white/70 rounded-xl p-3 border border-white">
-                    <div className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5" style={{ backgroundColor: s.color + "18" }}>
-                      <Icon size={12} style={{ color: s.color }} />
-                    </div>
-                    <p className="text-xs text-gray-700 leading-snug">{s.text}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Row 2: Performance + Top Pages + Activity */}
-          <div className="grid gap-5" style={{ gridTemplateColumns: "1fr 1fr 280px" }}>
-            {/* Performance */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-bold text-gray-900">Website Performance</h3>
-                <button className="flex items-center gap-1 text-xs text-blue-600 font-medium hover:text-blue-700" onClick={() => setActiveNav("performance")}>
-                  View full report <ArrowRight size={11} />
-                </button>
-              </div>
-              {analyticsQuery.isLoading ? (
-                <div className="flex items-center justify-center py-6">
-                  <Loader2 size={20} className="text-gray-300 animate-spin" />
-                  <span className="ml-2 text-xs text-gray-400">Analyzing your website…</span>
-                </div>
-              ) : (
-              <div className="flex items-center justify-around mb-5">
-                <CircularScore score={analyticsQuery.data?.pagespeed?.performance ?? 0} label="Performance" color="#3b82f6" />
-                <CircularScore score={analyticsQuery.data?.pagespeed?.seo ?? 0} label="SEO" color="#8b5cf6" />
-                <CircularScore score={analyticsQuery.data?.pagespeed?.accessibility ?? 0} label="Accessibility" color="#f59e0b" />
-                <CircularScore score={analyticsQuery.data?.pagespeed?.bestPractices ?? 0} label="Best Practices" color="#10b981" />
-              </div>
-              )}
-              <div className="relative h-24 bg-gray-50 rounded-xl overflow-hidden">
-                <svg className="w-full h-full" viewBox="0 0 300 80" preserveAspectRatio="none">
-                  <defs>
-                    <linearGradient id="perf-grad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
-                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M0,60 C30,55 60,45 90,40 C120,35 150,50 180,42 C210,34 240,25 270,20 L300,18 L300,80 L0,80 Z" fill="url(#perf-grad)" />
-                  <path d="M0,60 C30,55 60,45 90,40 C120,35 150,50 180,42 C210,34 240,25 270,20 L300,18" fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-                <div className="absolute bottom-2 left-3 right-3 flex justify-between text-[10px] text-gray-400">
-                  {["May 1","May 2","May 3","May 4","May 5","May 6","May 7"].map((d) => <span key={d}>{d}</span>)}
-                </div>
-              </div>
-            </div>
-            {/* Top Pages */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-bold text-gray-900">Top Pages</h3>
-                <button className="flex items-center gap-1 text-xs text-blue-600 font-medium hover:text-blue-700" onClick={() => setActiveNav("pages")}>
-                  View all <ArrowRight size={11} />
-                </button>
-              </div>
-              <div className="grid grid-cols-3 text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2 px-1">
-                <span>Page</span><span className="text-right">Views</span><span className="text-right">Visitors</span>
-              </div>
-              <div className="space-y-2">
-                {TOP_PAGES.map((p) => (
-                  <div key={p.page} className="grid grid-cols-3 items-center gap-2 px-1">
-                    <span className="text-xs font-medium text-gray-700 truncate">{p.page}</span>
-                    <div className="flex flex-col items-end gap-0.5">
-                      <span className="text-xs font-semibold text-gray-800">{p.views.toLocaleString()}</span>
-                      <div className="w-full h-1 bg-gray-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-500 rounded-full" style={{ width: `${(p.views / 8456) * 100}%` }} />
-                      </div>
-                    </div>
-                    <span className="text-xs text-gray-500 text-right">{p.visitors.toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {/* Recent Activity */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-bold text-gray-900">Recent Activity</h3>
-              </div>
-              <div className="space-y-3">
-                {ACTIVITY_ITEMS.map((a, i) => {
-                  const Icon = a.icon;
-                  return (
-                    <div key={i} className="flex items-start gap-2.5">
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: a.color + "18" }}>
-                        <Icon size={13} style={{ color: a.color }} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-gray-800 leading-none">{a.label}</p>
-                        <p className="text-[11px] text-gray-400 mt-0.5 truncate">{a.sub}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        {a.amount && <p className="text-xs font-bold text-green-500">{a.amount}</p>}
-                        <p className="text-[10px] text-gray-400">{a.time}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Row 3: Health + Traffic + Support */}
-          <div className="grid grid-cols-3 gap-5">
-            {/* Health */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-center gap-2 mb-1">
-                <CheckCircle2 size={16} className="text-green-500" />
-                <h3 className="text-sm font-bold text-gray-900">Your Website Health</h3>
-              </div>
-              <p className="text-xs text-gray-400 mb-4">Great job! Your website is healthy and performing well.</p>
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                {[
-                  { label: "SSL Certificate", value: "Active",     color: "text-green-500", icon: Lock },
-                  { label: "Domain",           value: isLive ? "Connected" : "Pending", color: isLive ? "text-green-500" : "text-amber-500", icon: Globe },
-                  { label: "Uptime",           value: "100%",      color: "text-green-500", icon: Wifi },
-                  { label: "Last Backup",      value: "Today",     color: "text-gray-600",  icon: HardDrive },
-                  { label: "CDN Status",       value: "Active",    color: "text-green-500", icon: Server },
-                  { label: "Security",         value: "Monitored", color: "text-green-500", icon: Shield },
-                ].map((h) => {
-                  const Icon = h.icon;
-                  return (
-                    <div key={h.label} className="flex items-center gap-2">
-                      <Icon size={12} className={h.color} />
-                      <div>
-                        <p className="text-[10px] text-gray-400 leading-none">{h.label}</p>
-                        <p className={`text-xs font-semibold ${h.color} leading-tight`}>{h.value}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <button onClick={() => setActiveNav("domains")} className="w-full py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
-                View Settings
-              </button>
-            </div>
-            {/* Traffic Sources */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <h3 className="text-sm font-bold text-gray-900 mb-4">Traffic Sources</h3>
-              <div className="flex items-center gap-4">
-                <DonutChart segments={TRAFFIC_SOURCES.map((s) => ({ label: s.label, value: Math.round(s.value * 214.58), color: s.color }))} />
-                <div className="flex-1 space-y-2">
-                  {TRAFFIC_SOURCES.map((s) => (
-                    <div key={s.label} className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                      <span className="text-xs text-gray-600 flex-1 truncate">{s.label}</span>
-                      <span className="text-xs font-semibold text-gray-800">{s.value}%</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            {/* Support */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center">
-                  <Headphones size={15} className="text-blue-500" />
-                </div>
-                <h3 className="text-sm font-bold text-gray-900">Need help?</h3>
-              </div>
-              <p className="text-xs text-gray-400 mb-4 mt-1">Our team is here to help you grow your online presence.</p>
-              <div className="space-y-2 mb-4">
-                <button onClick={() => setActiveNav("messages")}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs font-semibold hover:opacity-90 transition-opacity">
-                  <MessageSquare size={13} /> Contact Support
-                </button>
-                <button className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition-colors">
-                  <BookMarked size={13} /> View Knowledge Base
-                </button>
-                <button onClick={() => setActiveNav("add-features")}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition-colors">
-                  <Sparkles size={13} className="text-purple-500" /> Add Features
-                </button>
-              </div>
-              <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-xl p-3 border border-blue-100">
-                <p className="text-xs font-semibold text-gray-700 mb-1">Website Recommendation</p>
-                <p className="text-[11px] text-gray-500 leading-snug">Add a testimonials section to increase trust and conversions by up to 34%.</p>
-                <button onClick={() => setActiveNav("new-request")} className="mt-2 text-xs text-blue-600 font-semibold flex items-center gap-1 hover:text-blue-700">
-                  Request it <ChevronRight size={11} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      );
+    if (activeNav === "overview" || activeNav === "analytics") {
+      if (legacyPreview) return <WebsiteWorkspace url={websiteUrl} onBack={() => setActiveNav("website")} />;
+      return <PortalOverview scope={scope} onNavigate={setActiveNav} analyticsOnly={activeNav === "analytics"} healthScore={analyticsQuery.data?.pagespeed?.performance} />;
     }
+    if (activeNav === "website") return <WebsiteWorkspace url={websiteUrl} onBack={() => setActiveNav("overview")} onRequestEdit={isAdminPreview ? undefined : () => setActiveNav("new-request")} />;
+    if (activeNav === "leads") return !legacyPreview && <PortalLeads scope={scope} readOnly={isAdminPreview} />;
+    if (activeNav === "campaigns") return !legacyPreview && <PortalCampaigns scope={scope} />;
+    if (activeNav === "team") return !legacyPreview && <PortalTeam scope={scope} readOnly={isAdminPreview} />;
 
-    // ── BUILD PROGRESS ────────────────────────────────────────────────────────
     if (activeNav === "progress") {
       const overallPct = Math.round(((currentStageIdx + stageProgress / 100) / STAGES.length) * 100);
       return (
@@ -983,7 +606,7 @@ export default function ClientPortal() {
             })}
             <div ref={messagesEndRef} />
           </div>
-          {!isAccountPreview && <div className="px-5 py-4 border-t border-gray-100 flex gap-3">
+          {!isAdminPreview && <div className="px-5 py-4 border-t border-gray-100 flex gap-3">
             <textarea value={msgText} onChange={(e) => setMsgText(e.target.value)}
               placeholder="Type a message…" rows={2}
               className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-gray-800 placeholder:text-gray-400 text-sm resize-none focus:outline-none focus:border-blue-400 transition-all"
@@ -1066,7 +689,7 @@ export default function ClientPortal() {
 
     // ── NEW REQUEST ───────────────────────────────────────────────────────────
     if (activeNav === "new-request") {
-      if (isAccountPreview) return <p className="text-sm text-gray-600">New requests are disabled in admin preview.</p>;
+      if (isAdminPreview) return <p className="text-sm text-gray-600">New requests are disabled in admin preview.</p>;
       return (
         <div className="max-w-xl">
           <h2 className="text-base font-bold text-gray-900 mb-5">Submit a Change Request</h2>
@@ -1110,7 +733,7 @@ export default function ClientPortal() {
             {filteredAddons.map((addon) => {
               const inCart = isInCart(addon.id);
               return (
-                <button key={addon.id} disabled={isAccountPreview} onClick={() => toggleCart(addon)}
+                <button key={addon.id} disabled={isAdminPreview} onClick={() => toggleCart(addon)}
                   className={`text-left p-4 rounded-2xl border transition-all ${inCart ? "border-blue-400 bg-blue-50 ring-1 ring-blue-200" : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm"}`}>
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <p className="text-sm font-semibold text-gray-800 leading-tight">{addon.label}</p>
@@ -1120,7 +743,7 @@ export default function ClientPortal() {
                     </div>
                   </div>
                   {addon.description && <p className="text-xs text-gray-400">{addon.description}</p>}
-                  {!isAccountPreview && <p className="text-xs text-gray-300 mt-1.5">{inCart ? "✓ Added to request" : "Click to add"}</p>}
+                  {!isAdminPreview && <p className="text-xs text-gray-300 mt-1.5">{inCart ? "✓ Added to request" : "Click to add"}</p>}
                 </button>
               );
             })}
@@ -1157,123 +780,9 @@ export default function ClientPortal() {
     }
 
     // ── ANALYTICS TAB ────────────────────────────────────────────────────────
-    if (activeNav === "analytics") {
-      const ps = analyticsQuery.data?.pagespeed;
-      const activity = analyticsQuery.data?.activity;
-      return (
-        <div className="space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-gray-900">Website Analytics</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Real-time performance data for your website</p>
-            </div>
-            <button onClick={() => isAccountPreview ? accountPreviewQuery.refetch() : utils.clientPortal.getAnalytics.invalidate()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
-              {analyticsQuery.isFetching ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-              Refresh
-            </button>
-          </div>
-
-          {!analyticsQuery.data?.hasWebsite ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center">
-              <Globe size={32} className="mx-auto mb-3 text-amber-400" />
-              <h3 className="text-sm font-bold text-gray-800 mb-1">No website URL configured</h3>
-              <p className="text-xs text-gray-500">Ask your FlowSites team to add your website URL to enable analytics.</p>
-            </div>
-          ) : analyticsQuery.isLoading ? (
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 flex flex-col items-center gap-3">
-              <Loader2 size={28} className="text-blue-400 animate-spin" />
-              <p className="text-sm text-gray-500">Analyzing your website… this takes 10–15 seconds</p>
-            </div>
-          ) : (
-            <>
-              {/* Score cards */}
-              <div className="grid grid-cols-4 gap-4">
-                {[
-                  { label: "Performance", score: ps?.performance, color: "#3b82f6", bg: "bg-blue-50" },
-                  { label: "SEO", score: ps?.seo, color: "#8b5cf6", bg: "bg-purple-50" },
-                  { label: "Accessibility", score: ps?.accessibility, color: "#f59e0b", bg: "bg-amber-50" },
-                  { label: "Best Practices", score: ps?.bestPractices, color: "#10b981", bg: "bg-green-50" },
-                ].map((m) => {
-                  const s = m.score ?? 0;
-                  const grade = s >= 90 ? "Excellent" : s >= 70 ? "Good" : s >= 50 ? "Needs Work" : "Poor";
-                  const gradeColor = s >= 90 ? "text-green-600" : s >= 70 ? "text-blue-600" : s >= 50 ? "text-amber-600" : "text-red-600";
-                  return (
-                    <div key={m.label} className={`${m.bg} rounded-2xl p-5 flex flex-col items-center gap-2`}>
-                      <CircularScore score={s} label={m.label} color={m.color} />
-                      <span className={`text-xs font-semibold ${gradeColor}`}>{grade}</span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Activity stats */}
-              <div className="grid grid-cols-3 gap-4">
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                  <p className="text-xs text-gray-400 mb-1">Change Requests (30d)</p>
-                  <p className="text-2xl font-bold text-gray-900">{activity?.changeRequestsLast30Days ?? 0}</p>
-                  <p className="text-xs text-gray-400 mt-1">Submitted this month</p>
-                </div>
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                  <p className="text-xs text-gray-400 mb-1">Messages (30d)</p>
-                  <p className="text-2xl font-bold text-gray-900">{activity?.messagesLast30Days ?? 0}</p>
-                  <p className="text-xs text-gray-400 mt-1">Team communications</p>
-                </div>
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                  <p className="text-xs text-gray-400 mb-1">Load Time</p>
-                  <p className="text-2xl font-bold text-gray-900">{ps?.loadTime != null ? `${ps.loadTime}s` : "—"}</p>
-                  <p className="text-xs text-gray-400 mt-1">Time to interactive (mobile)</p>
-                </div>
-              </div>
-
-              {/* Issues + Recommendations */}
-              {ps && (ps.issues.length > 0 || ps.recommendations.length > 0) && (
-                <div className="grid grid-cols-2 gap-4">
-                  {ps.issues.length > 0 && (
-                    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                      <h3 className="text-sm font-bold text-gray-900 mb-3">Issues Found</h3>
-                      <div className="space-y-3">
-                        {ps.issues.map((issue: any, i: number) => (
-                          <div key={i} className="flex items-start gap-2.5">
-                            <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                              issue.severity === "critical" ? "bg-red-500" : issue.severity === "warning" ? "bg-amber-500" : "bg-blue-400"
-                            }`} />
-                            <div>
-                              <p className="text-xs font-semibold text-gray-800">{issue.title}</p>
-                              <p className="text-[11px] text-gray-500 mt-0.5">{issue.description}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {ps.recommendations.length > 0 && (
-                    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                      <h3 className="text-sm font-bold text-gray-900 mb-3">Recommendations</h3>
-                      <div className="space-y-2">
-                        {ps.recommendations.map((rec: any, i: number) => (
-                          <div key={i} className="flex items-start gap-2">
-                            <CheckCircle2 size={13} className="text-green-500 mt-0.5 shrink-0" />
-                            <p className="text-xs text-gray-700">{rec}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <p className="text-[11px] text-gray-400 text-center">Last analyzed: {analyticsQuery.data?.analyzedAt ? new Date(analyticsQuery.data.analyzedAt).toLocaleString() : "N/A"} · Powered by Google PageSpeed Insights</p>
-            </>
-          )}
-        </div>
-      );
-    }
-
-
     // ── HEATMAP TAB ──────────────────────────────────────────────────────────
     if (activeNav === "heatmap") {
-      return <HeatmapTab projectId={project.id} />;
+      return !legacyPreview && <HeatmapTab scope={scope} readOnly={isAdminPreview} />;
     }
     // ── PERFORMANCE TAB ──────────────────────────────────────────────────────
     if (activeNav === "performance") {
@@ -1285,7 +794,7 @@ export default function ClientPortal() {
               <h2 className="text-base font-bold text-gray-900">Performance Report</h2>
               <p className="text-xs text-gray-400 mt-0.5">Google Lighthouse scores for your website</p>
             </div>
-            <button onClick={() => isAccountPreview ? accountPreviewQuery.refetch() : utils.clientPortal.getAnalytics.invalidate()}
+            <button onClick={() => isAccountPreview ? accountPreviewQuery.refetch() : isPortalAuth ? sessionHealthQuery.refetch() : utils.clientPortal.getAnalytics.invalidate()}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
               {analyticsQuery.isFetching ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
               Re-analyze
@@ -1386,7 +895,7 @@ export default function ClientPortal() {
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
             <h3 className="text-sm font-semibold text-gray-700 mb-3">Your Plan</h3>
             <div className="grid grid-cols-2 gap-4">
-              {setupFee && setupFee > 0 && (isAccountPreview ? (
+              {setupFee && setupFee > 0 && (isAdminPreview ? (
                 <div className="p-4 rounded-xl bg-amber-50 border border-amber-100">
                   <p className="text-xs font-semibold text-amber-700">Setup fee</p>
                   <p className="text-2xl font-bold text-amber-900">${setupFee.toLocaleString()}</p>
@@ -1395,7 +904,6 @@ export default function ClientPortal() {
                 <SetupFeeCard
                   setupFee={setupFee}
                   projectId={project.id}
-                  adminPreviewToken={adminPreviewToken}
                   accessToken={project.accessToken ?? undefined}
                 />
               ))}
@@ -1487,7 +995,7 @@ export default function ClientPortal() {
   return (
     <div className="flex h-screen bg-[#f5f6fa] overflow-hidden">
       {/* LEFT SIDEBAR */}
-      <aside className="w-56 shrink-0 bg-white border-r border-gray-100 flex flex-col h-full shadow-sm">
+      <aside className="w-36 shrink-0 bg-white sm:w-48 lg:w-56 border-r border-gray-100 flex flex-col h-full shadow-sm">
         {/* Logo */}
         <div className="px-5 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
@@ -1502,13 +1010,13 @@ export default function ClientPortal() {
         </div>
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto py-3 px-2">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter(item => !legacyPreview || !["leads", "campaigns", "heatmap", "team"].includes(item.id)).map((item) => {
             const Icon = item.icon;
             const active = activeNav === item.id;
             const badge = navBadge(item.id);
             return (
-              <button key={item.id} onClick={() => setActiveNav(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all mb-0.5 ${active ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"}`}>
+              <button key={item.id} aria-current={active ? "page" : undefined} onClick={() => setActiveNav(item.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all mb-0.5 ${item.id === "progress" ? "mt-4" : ""} ${active ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"}`}>
                 <Icon size={15} className={active ? "text-blue-500" : ""} />
                 <span className="flex-1 text-left">{item.label}</span>
                 {badge && (
@@ -1569,7 +1077,7 @@ export default function ClientPortal() {
               )}
             </div>
             <p className="text-xs text-gray-400 mt-0.5">
-              {activeNav === "website" ? "Overview of your website's performance and activity." : project.businessName}
+              {activeNav === "website" ? "Preview your website on desktop or mobile." : project.businessName}
             </p>
           </div>
           {/* Status badge */}
@@ -1606,15 +1114,15 @@ export default function ClientPortal() {
           </div>
         </header>
 
-        {isAccountPreview && (
+        {isAdminPreview && (
           <div className="flex items-center justify-between gap-4 bg-amber-50 border-b border-amber-200 px-6 py-2 text-sm text-amber-900">
             <span>Read-only admin preview · {project.businessName}</span>
-            <Link href={adminAccountHref} className="font-semibold underline">Back to customer</Link>
+            <Link href={isAccountPreview ? adminAccountHref : "/flowsites-admin-customers"} className="font-semibold underline">Back to {isAccountPreview ? "customer" : "customers"}</Link>
           </div>
         )}
 
         {/* SCROLLABLE BODY */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5">
           {renderContent()}
           <div className="h-4" />
         </div>

@@ -73,10 +73,11 @@ function renderHeatmap(
 
 // ─── HeatmapTab ──────────────────────────────────────────────────────────────
 interface HeatmapTabProps {
-  projectId: number;
+  scope: { projectId?: number; previewAccountId?: number; teamProjectId?: number };
+  readOnly?: boolean;
 }
 
-export function HeatmapTab({ projectId }: HeatmapTabProps) {
+export function HeatmapTab({ scope, readOnly = false }: HeatmapTabProps) {
   const [selectedPage, setSelectedPage] = useState("/");
   const [days, setDays] = useState(30);
   const [deviceFilter, setDeviceFilter] = useState<"all" | "desktop" | "mobile" | "tablet">("all");
@@ -84,8 +85,8 @@ export function HeatmapTab({ projectId }: HeatmapTabProps) {
   const [showSnippet, setShowSnippet] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const { data, isLoading, refetch, isFetching } = trpc.clientPortal.getHeatmapData.useQuery(
-    { projectId, pagePath: selectedPage, days },
+  const { data, error, isLoading, refetch, isFetching } = trpc.portalWorkspace.heatmap.useQuery(
+    { ...scope, pagePath: selectedPage, days },
     { refetchOnWindowFocus: false }
   );
 
@@ -123,8 +124,8 @@ export function HeatmapTab({ projectId }: HeatmapTabProps) {
   const trackingSnippet = `<!-- FlowSites Click Heatmap Tracker -->
 <script>
 (function() {
-  var PROJECT_ID = ${projectId};
-  var API = "${window.location.origin}/api/trpc/clientPortal.recordHeatmapClick";
+  var PROJECT_ID = ${scope.projectId};
+  var API = "${window.location.origin}/api/trpc/clientPortal.recordHeatmapClick?batch=1";
   var sid = sessionStorage.getItem("fs_sid") || Math.random().toString(36).slice(2);
   sessionStorage.setItem("fs_sid", sid);
   var dt = /Mobi|Android/i.test(navigator.userAgent) ? "mobile"
@@ -134,6 +135,7 @@ export function HeatmapTab({ projectId }: HeatmapTabProps) {
     var yPct = (e.clientY + window.scrollY) / document.documentElement.scrollHeight;
     fetch(API, {
       method: "POST",
+      credentials: "omit",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ "0": { json: {
         projectId: PROJECT_ID,
@@ -155,6 +157,7 @@ export function HeatmapTab({ projectId }: HeatmapTabProps) {
   };
 
   const pages = data?.pages ?? [];
+  if (error && !data) return <p role="alert" className="text-sm text-red-700">{error.message}</p>;
 
   return (
     <div className="space-y-5">
@@ -253,15 +256,15 @@ export function HeatmapTab({ projectId }: HeatmapTabProps) {
             <div>
               <h3 className="text-sm font-bold text-gray-800 mb-1">No click data yet</h3>
               <p className="text-xs text-gray-500 max-w-xs">
-                Install the tracking snippet on your website to start collecting click data. Once visitors start clicking, their activity will appear here.
+                Click activity appears after website tracking is connected and visitors interact with the selected page.
               </p>
             </div>
-            <button
+            {!readOnly && scope.projectId && <button
               onClick={() => setShowSnippet(true)}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs font-semibold hover:opacity-90 transition-opacity"
             >
               <Code2 size={13} /> Get Tracking Snippet
-            </button>
+            </button>}
           </div>
         ) : (
           <>
@@ -321,8 +324,7 @@ export function HeatmapTab({ projectId }: HeatmapTabProps) {
         </div>
       )}
 
-      {/* Tracking snippet section */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      {!readOnly && scope.projectId && <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <button
           onClick={() => setShowSnippet(!showSnippet)}
           className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors"
@@ -361,7 +363,7 @@ export function HeatmapTab({ projectId }: HeatmapTabProps) {
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

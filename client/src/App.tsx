@@ -44,6 +44,7 @@ import {
   AdminSettingsWorkspace,
 } from "./pages/AdminCommandCenterPages";
 import ClientPortal from "./pages/ClientPortal";
+import { PortalTeamViewer } from "./components/PortalWorkspace";
 import ClientBilling from "./pages/ClientBilling";
 import AcceptInvite from "./pages/AcceptInvite";
 import AcceptTechInvite from "./pages/AcceptTechInvite";
@@ -137,6 +138,7 @@ function Router() {
           }}
         </Route>
         <Route path="/portal" component={ClientPortal} />
+        <Route path="/portal/team-view" component={PortalTeamViewer} />
         <Route path="/portal/:tab" component={ClientPortal} />
         <Route path="/client-portal" component={ClientPortal} />
         <Route path="/client-portal/:tab" component={ClientPortal} />

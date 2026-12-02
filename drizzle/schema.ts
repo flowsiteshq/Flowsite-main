@@ -1,4 +1,4 @@
-import { bigint, float, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { bigint, index, uniqueIndex, float, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -1314,3 +1314,32 @@ export const adminImpersonationTokens = mysqlTable("admin_impersonation_tokens",
 });
 export type AdminImpersonationToken = typeof adminImpersonationTokens.$inferSelect;
 export type InsertAdminImpersonationToken = typeof adminImpersonationTokens.$inferInsert;
+
+export const portalTeamMembers = mysqlTable("portal_team_members", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  email: varchar("email", { length: 254 }).notNull(),
+  inviteHash: varchar("inviteHash", { length: 64 }).unique(),
+  inviteExpiresAt: timestamp("inviteExpiresAt"),
+  sessionHash: varchar("sessionHash", { length: 64 }).unique(),
+  sessionExpiresAt: timestamp("sessionExpiresAt"),
+  acceptedAt: timestamp("acceptedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [uniqueIndex("portal_team_project_email").on(table.projectId, table.email)]);
+
+export const portalWebsiteLeads = mysqlTable("portal_website_leads", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  name: varchar("name", { length: 150 }).notNull(),
+  email: varchar("email", { length: 254 }),
+  phone: varchar("phone", { length: 40 }),
+  source: varchar("source", { length: 120 }).notNull(),
+  message: text("message"),
+  status: mysqlEnum("status", ["new", "contacted", "closed"]).notNull().default("new"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("portal_website_leads_project_date").on(table.projectId, table.createdAt)]);
+
+export const portalLeadIngestKeys = mysqlTable("portal_lead_ingest_keys", {
+  projectId: int("projectId").primaryKey(),
+  keyHash: varchar("keyHash", { length: 64 }).notNull().unique(),
+});

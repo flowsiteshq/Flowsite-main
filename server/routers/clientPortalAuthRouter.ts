@@ -708,8 +708,6 @@ export const clientPortalAuthRouter = router({
     .input(z.object({
       projectId: z.number().int(),
       origin: z.string().url(),
-      // Optional: admin impersonation token (from ?adminPreview=<token> URL param)
-      adminPreviewToken: z.string().optional(),
       // Optional: client access token (from project.accessToken)
       accessToken: z.string().optional(),
     }))
@@ -722,22 +720,9 @@ export const clientPortalAuthRouter = router({
       const { eq, and, count } = await import("drizzle-orm");
       const { randomBytes: rb } = await import("crypto");
 
-      // Verify access — any of these methods grants access:
-      // 1. Admin impersonation token (?adminPreview=<token>)
-      // 2. Client portal session cookie (email+password login)
-      // 3. Client access token (project.accessToken in URL)
-      // 4. OAuth user matching by openId or email
+      // Accept client credentials only. Admin previews have no checkout access.
       let project: typeof clientProjects.$inferSelect | null = null;
-
-      if (input.adminPreviewToken) {
-        // Admin impersonation — verify the token is valid and matches the project
-        const { adminImpersonationTokens } = await import("../../drizzle/schema");
-        const [tok] = await db.select().from(adminImpersonationTokens).where(eq(adminImpersonationTokens.token, input.adminPreviewToken)).limit(1);
-        if (tok && new Date() <= tok.expiresAt && tok.projectId === input.projectId) {
-          const [p] = await db.select().from(clientProjects).where(eq(clientProjects.id, input.projectId)).limit(1);
-          project = p ?? null;
-        }
-      } else if (input.accessToken) {
+      if (input.accessToken) {
         // Client access token — matches project.accessToken
         const [p] = await db.select().from(clientProjects).where(and(eq(clientProjects.id, input.projectId), eq(clientProjects.accessToken, input.accessToken))).limit(1);
         project = p ?? null;
