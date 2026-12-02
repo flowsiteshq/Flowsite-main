@@ -526,16 +526,21 @@ export function PortalLeads({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
-                {["Name", "Contact", "Source", "Received", "Status"].map(
-                  label => (
-                    <th key={label} scope="col" className="p-3">
-                      {label}
-                    </th>
-                  )
-                )}
+                {[
+                  "Name",
+                  "Email address",
+                  "Phone number",
+                  "Inquiry date & time",
+                  "Source",
+                  "Status",
+                ].map(label => (
+                  <th key={label} scope="col" className="p-3">
+                    {label}
+                  </th>
+                ))}
               </tr>
             </thead>
             {rows.map(lead => (
@@ -557,13 +562,47 @@ export function PortalLeads({
                     )}
                   </th>
                   <td className="p-3">
-                    {lead.email && <div>{lead.email}</div>}
-                    {lead.phone && <div>{lead.phone}</div>}
+                    {lead.email ? (
+                      <a
+                        className="break-all text-blue-700 hover:underline"
+                        href={`mailto:${lead.email}`}
+                      >
+                        {lead.email}
+                      </a>
+                    ) : (
+                      <span className="text-slate-500">Not provided</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap p-3">
+                    {lead.phone ? (
+                      <a
+                        className="text-blue-700 hover:underline"
+                        href={`tel:${lead.phone.replace(/[^+0-9]/g, "")}`}
+                      >
+                        {lead.phone}
+                      </a>
+                    ) : (
+                      <span className="text-slate-500">Not provided</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap p-3">
+                    <time dateTime={new Date(lead.createdAt).toISOString()}>
+                      <span className="block font-medium">
+                        {date(lead.createdAt)}
+                      </span>
+                      <span className="block text-xs text-slate-500">
+                        {new Date(lead.createdAt).toLocaleTimeString(
+                          undefined,
+                          {
+                            hour: "numeric",
+                            minute: "2-digit",
+                            timeZoneName: "short",
+                          }
+                        )}
+                      </span>
+                    </time>
                   </td>
                   <td className="p-3">{lead.source}</td>
-                  <td className="whitespace-nowrap p-3">
-                    {date(lead.createdAt)}
-                  </td>
                   <td className="p-3">
                     {!readOnly && scope.projectId ? (
                       <select
@@ -591,7 +630,7 @@ export function PortalLeads({
                 {expanded === lead.id && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="whitespace-pre-wrap bg-slate-50 p-3"
                     >
                       {lead.message}
