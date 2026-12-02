@@ -217,12 +217,16 @@ export function PortalOverview({
         <div className={card}>
           <BarChart3 size={19} className="mb-2 text-blue-600" />
           <p className="text-sm text-slate-600">Page views</p>
-          <strong className="text-2xl">{views.toLocaleString()}</strong>
+          <strong className="text-2xl">
+            {views?.toLocaleString() ?? "Unavailable"}
+          </strong>
         </div>
         <div className={card}>
           <Users size={19} className="mb-2 text-blue-600" />
           <p className="text-sm text-slate-600">Visitor sessions</p>
-          <strong className="text-2xl">{sessions.toLocaleString()}</strong>
+          <strong className="text-2xl">
+            {sessions?.toLocaleString() ?? "Unavailable"}
+          </strong>
         </div>
         <button
           onClick={() => onNavigate("leads")}
@@ -230,7 +234,9 @@ export function PortalOverview({
         >
           <Users size={19} className="mb-2 text-blue-600" />
           <p className="text-sm text-slate-600">Leads</p>
-          <strong className="text-2xl">{leads.toLocaleString()}</strong>
+          <strong className="text-2xl">
+            {leads?.toLocaleString() ?? "Unavailable"}
+          </strong>
         </button>
         <div className={card}>
           <Activity size={19} className="mb-2 text-blue-600" />
@@ -255,9 +261,11 @@ export function PortalOverview({
               <option value={90}>Last 90 days</option>
             </select>
           </div>
-          {views === 0 ? (
+          {views == null || views === 0 ? (
             <p className="grid h-[250px] place-items-center text-center text-sm text-slate-500">
-              No page views recorded in this period.
+              {views == null
+                ? "Traffic data is temporarily unavailable."
+                : "No page views recorded in this period."}
             </p>
           ) : (
             <ResponsiveContainer width="100%" height={250}>
@@ -323,7 +331,7 @@ export function PortalOverview({
             </section>
             <section className={card}>
               <h2 className="font-bold">Recent activity</h2>
-              {activity.length ? (
+              {activity?.length ? (
                 <ul className="mt-2 divide-y divide-slate-100">
                   {activity.map(item => (
                     <li
@@ -339,7 +347,9 @@ export function PortalOverview({
                 </ul>
               ) : (
                 <p className="mt-3 text-sm text-slate-600">
-                  No lead activity in this period.
+                  {activity == null
+                    ? "Lead activity is temporarily unavailable."
+                    : "No lead activity in this period."}
                 </p>
               )}
             </section>
@@ -534,7 +544,9 @@ export function PortalCampaigns({ scope }: { scope: WorkspaceScope }) {
         <Status>Loading campaign traffic…</Status>
       ) : query.error ? (
         <Status error>{query.error.message}</Status>
-      ) : !query.data?.campaigns.length ? (
+      ) : query.data?.campaigns == null ? (
+        <Status error>Campaign data is temporarily unavailable.</Status>
+      ) : !query.data.campaigns.length ? (
         <p className="text-sm text-slate-600">
           No visits from campaign-tagged links in this period.
         </p>

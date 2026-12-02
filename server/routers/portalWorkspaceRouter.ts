@@ -195,21 +195,23 @@ export const portalWorkspaceRouter = router({
         eq(portalWebsiteLeads.projectId, project.id),
         gte(portalWebsiteLeads.createdAt, since)
       );
-      const [daily, [totals], [leads], campaigns, activity] = await Promise.all(
-        [
-          db
-            .select({ date: day.as("day"), views: count() })
-            .from(pageViews)
-            .where(views)
-            .groupBy(day)
-            .orderBy(day),
-          db
-            .select({
-              views: count(),
-              sessions: sql<number>`COUNT(DISTINCT ${pageViews.sessionId})`,
-            })
-            .from(pageViews)
-            .where(views),
+      const [traffic, leadsResult, campaignsResult, activityResult] =
+        await Promise.allSettled([
+          Promise.all([
+            db
+              .select({ date: day.as("day"), views: count() })
+              .from(pageViews)
+              .where(views)
+              .groupBy(sql.identifier("day"))
+              .orderBy(sql.identifier("day")),
+            db
+              .select({
+                views: count(),
+                sessions: sql<number>`COUNT(DISTINCT ${pageViews.sessionId})`,
+              })
+              .from(pageViews)
+              .where(views),
+          ]),
           db
             .select({ total: count() })
             .from(portalWebsiteLeads)
@@ -236,8 +238,24 @@ export const portalWorkspaceRouter = router({
             .where(leadFilter)
             .orderBy(desc(portalWebsiteLeads.createdAt))
             .limit(4),
-        ]
-      );
+        ]);
+      for (const [source, result] of Object.entries({
+        traffic,
+        leads: leadsResult,
+        campaigns: campaignsResult,
+        activity: activityResult,
+      })) {
+        if (result.status === "rejected") {
+          const failure = result.reason;
+          console.error(
+            "[portal workspace] Overview data source failed",
+            source,
+            failure?.cause?.code ?? failure?.code ?? "unknown"
+          );
+        }
+      }
+      const [daily, [totals]] =
+        traffic.status === "fulfilled" ? traffic.value : [[], []];
       const byDate = new Map(daily.map(row => [row.date, Number(row.views)]));
       return {
         businessName: project.businessName,
@@ -251,15 +269,24 @@ export const portalWorkspaceRouter = router({
             .slice(0, 10);
           return { date, views: byDate.get(date) ?? 0 };
         }),
-        views: Number(totals?.views ?? 0),
-        sessions: Number(totals?.sessions ?? 0),
-        leads: Number(leads?.total ?? 0),
-        campaigns: campaigns.map(row => ({
-          ...row,
-          views: Number(row.views),
-          sessions: Number(row.sessions),
-        })),
-        activity,
+        views:
+          traffic.status === "fulfilled" ? Number(totals?.views ?? 0) : null,
+        sessions:
+          traffic.status === "fulfilled" ? Number(totals?.sessions ?? 0) : null,
+        leads:
+          leadsResult.status === "fulfilled"
+            ? Number(leadsResult.value[0]?.total ?? 0)
+            : null,
+        campaigns:
+          campaignsResult.status === "fulfilled"
+            ? campaignsResult.value.map(row => ({
+                ...row,
+                views: Number(row.views),
+                sessions: Number(row.sessions),
+              }))
+            : null,
+        activity:
+          activityResult.status === "fulfilled" ? activityResult.value : null,
       };
     }),
 
