@@ -283,17 +283,28 @@ export default function ClientPortal() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
   // Admin impersonation token (passed as ?adminPreview=<token> from admin dashboard)
   const adminPreviewToken = new URLSearchParams(window.location.search).get("adminPreview") ?? undefined;
-  const isAdminPreview = !!adminPreviewToken;
+  const previewAccountParam = new URLSearchParams(window.location.search).get("previewAccount");
+  const isAccountPreview = previewAccountParam !== null;
+  const previewAccountId = Number(previewAccountParam);
+  const isAdminPreview = isAccountPreview || !!adminPreviewToken;
+  const adminAccountHref = Number.isSafeInteger(previewAccountId) && previewAccountId > 0
+    ? `/flowsites-admin-customers/${previewAccountId}`
+    : "/flowsites-admin-customers";
+  const accountPreviewQuery = trpc.clientPortal.getAdminDashboardPreview.useQuery(
+    { accountId: previewAccountId },
+    { enabled: isAccountPreview && Number.isSafeInteger(previewAccountId) && previewAccountId > 0, retry: false, gcTime: 0, refetchOnWindowFocus: false }
+  );
+  const accountPreview = accountPreviewQuery.isSuccess ? accountPreviewQuery.data : undefined;
   const adminPreviewQuery = trpc.clientPortal.getProjectByImpersonationToken.useQuery(
     { token: adminPreviewToken ?? "" },
-    { enabled: isAdminPreview, retry: false }
+    { enabled: !isAccountPreview && !!adminPreviewToken, retry: false }
   );
   // Portal session auth (email+password login via /client-login)
   const portalMeQuery = trpc.clientPortalAuth.me.useQuery(undefined, { enabled: !isAdminPreview, retry: false });
   const portalLogoutMutation = trpc.clientPortalAuth.logout.useMutation({
     onSuccess: () => { portalMeQuery.refetch(); window.location.href = "/client-login"; },
   });
-  const isPortalAuth = !!portalMeQuery.data;
+  const isPortalAuth = !isAdminPreview && !!portalMeQuery.data;
   const isAnyAuth = isAdminPreview || isAuthenticated || isPortalAuth;
   const [activeNav, setActiveNav] = useState<NavId>("website");
   const [mobileView, setMobileView] = useState(false);
@@ -307,6 +318,10 @@ export default function ClientPortal() {
   const utils = trpc.useUtils();
 
   const refetchAll = () => {
+    if (isAccountPreview) {
+      void accountPreviewQuery.refetch();
+      return;
+    }
     if (isPortalAuth) {
       utils.clientPortalAuth.getMyProjectBySession.invalidate();
       utils.clientPortalAuth.getChangeRequestsBySession.invalidate();
@@ -337,18 +352,18 @@ export default function ClientPortal() {
   const oauthProjectQuery = trpc.clientPortal.getMyProject.useQuery(undefined, { enabled: !isAdminPreview && isAuthenticated, retry: false });
   const oauthChangeRequestsQuery = trpc.clientPortal.getChangeRequests.useQuery(
     { projectId: oauthProjectQuery.data?.id ?? 0 },
-    { enabled: isAuthenticated && !!oauthProjectQuery.data?.id, retry: false }
+    { enabled: !isAdminPreview && isAuthenticated && !!oauthProjectQuery.data?.id, retry: false }
   );
   const oauthUpgradeRequestsQuery = trpc.clientPortal.getMyUpgradeRequests.useQuery(
     { projectId: oauthProjectQuery.data?.id ?? 0 },
-    { enabled: isAuthenticated && !!oauthProjectQuery.data?.id, retry: false }
+    { enabled: !isAdminPreview && isAuthenticated && !!oauthProjectQuery.data?.id, retry: false }
   );
   const oauthMessagesQuery = trpc.clientPortal.getMessages.useQuery(
     { projectId: oauthProjectQuery.data?.id ?? 0 },
-    { enabled: isAuthenticated && !!oauthProjectQuery.data?.id, refetchInterval: 15000 }
+    { enabled: !isAdminPreview && isAuthenticated && !!oauthProjectQuery.data?.id, refetchInterval: 15000 }
   );
   const oauthAnalyticsQuery = trpc.clientPortal.getAnalytics.useQuery(undefined, {
-    enabled: isAuthenticated && !!oauthProjectQuery.data?.id,
+    enabled: !isAdminPreview && isAuthenticated && !!oauthProjectQuery.data?.id,
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
@@ -369,11 +384,15 @@ export default function ClientPortal() {
   );
 
   // Unified queries (admin preview > portal session > Manus OAuth)
-  const projectQuery = isAdminPreview ? adminPreviewQuery : (isPortalAuth ? portalProjectQuery : oauthProjectQuery);
+  const projectQuery = isAccountPreview
+    ? { data: accountPreview?.project, isLoading: accountPreviewQuery.isLoading }
+    : isAdminPreview ? adminPreviewQuery : (isPortalAuth ? portalProjectQuery : oauthProjectQuery);
   const changeRequestsQuery = isPortalAuth ? portalChangeRequestsQuery : oauthChangeRequestsQuery;
   const upgradeRequestsQuery = isPortalAuth ? portalUpgradeRequestsQuery : oauthUpgradeRequestsQuery;
   const messagesQuery = isPortalAuth ? portalMessagesQuery : oauthMessagesQuery;
-  const analyticsQuery = isPortalAuth
+  const analyticsQuery = isAccountPreview
+    ? { data: accountPreview?.analytics, isLoading: accountPreviewQuery.isLoading }
+    : isPortalAuth
     ? ({ data: null, isLoading: false } as any)
     : oauthAnalyticsQuery;
 
@@ -395,10 +414,21 @@ export default function ClientPortal() {
   const sendMessageMutation = isPortalAuth ? portalSendMessageMutation : oauthSendMessageMutation;
 
   // Invoices query (uses session or OAuth)
-  const invoicesQuery = trpc.clientPortalAuth.getInvoicesBySession.useQuery(
+  const clientInvoicesQuery = trpc.clientPortalAuth.getInvoicesBySession.useQuery(
     { projectId: projectQuery.data?.id ?? 0 },
-    { enabled: !!projectQuery.data?.id, retry: false }
+    { enabled: !isAccountPreview && !!projectQuery.data?.id, retry: false }
   );
+  const invoicesQuery = isAccountPreview
+    ? {
+        isLoading: accountPreviewQuery.isLoading,
+        data: accountPreview && {
+          invoices: accountPreview.invoices,
+          setupFee: accountPreview.project.setupFee,
+          monthlyPrice: accountPreview.project.monthlyPrice,
+          packageName: accountPreview.project.packageName,
+        },
+      }
+    : clientInvoicesQuery;
 
   useEffect(() => {
     if (activeNav === "messages" && messagesQuery.data) {
@@ -446,6 +476,17 @@ export default function ClientPortal() {
     );
   }
   const project = projectQuery.data;
+  if (!project && isAccountPreview) {
+    return (
+      <div className="min-h-screen bg-[#f5f6fa] grid place-items-center">
+        <div className="text-center space-y-3">
+          <h2 className="text-xl font-bold">Client dashboard unavailable</h2>
+          <p>{accountPreviewQuery.error?.message ?? "Select a valid client account."}</p>
+          <Link href={adminAccountHref} className="text-blue-700 underline">Return to admin</Link>
+        </div>
+      </div>
+    );
+  }
   if (!project) {
     return (
       <div className="min-h-screen bg-[#f5f6fa] flex items-center justify-center">
@@ -469,21 +510,21 @@ export default function ClientPortal() {
   const isLive = project.status === "maintenance";
   const planPrice = project.monthlyPrice ? `$${project.monthlyPrice.toLocaleString()}/mo` : null;
   const setupFeeOwed = (project.setupFee && project.setupFee > 0) ? project.setupFee : null;
-  const displayName = isPortalAuth ? (portalMeQuery.data?.clientName ?? project.clientName ?? "Client") : (user?.name ?? project.clientName ?? "Client");
-  const displayEmail = isPortalAuth ? (portalMeQuery.data?.clientEmail ?? project.clientEmail ?? "") : (user?.email ?? project.clientEmail ?? "");
+  const displayName = isPortalAuth ? (portalMeQuery.data?.clientName ?? project.clientName ?? "Client") : ((isAccountPreview ? project.clientName : user?.name ?? project.clientName) ?? "Client");
+  const displayEmail = isPortalAuth ? (portalMeQuery.data?.clientEmail ?? project.clientEmail ?? "") : ((isAccountPreview ? project.clientEmail : user?.email ?? project.clientEmail) ?? "");
   const initials = displayName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
-  const changeRequests = changeRequestsQuery.data ?? [];
+  const changeRequests = (isAccountPreview ? accountPreview?.requests : changeRequestsQuery.data) ?? [];
   const pendingCount = changeRequests.filter((r) => r.status === "pending" || r.status === "in_review").length;
-  const messages = messagesQuery.data ?? [];
+  const messages = (isAccountPreview ? accountPreview?.messages : messagesQuery.data) ?? [];
   const unreadMessages = messages.filter((m) => m.senderRole === "staff" && !m.isRead).length;
   const currentStageIdx = project.currentStage ?? 0;
   const stageProgress = project.stageProgress ?? 0;
-  const upgradeRequests = upgradeRequestsQuery.data ?? [];
+  const upgradeRequests = (isAccountPreview ? accountPreview?.upgrades : upgradeRequestsQuery.data) ?? [];
   const isInCart = (id: string) => upgradeCart.some((a) => a.id === id);
   const toggleCart = (addon: AddOn) => setUpgradeCart((prev) => isInCart(addon.id) ? prev.filter((a) => a.id !== addon.id) : [...prev, addon]);
   const cartTotal = upgradeCart.reduce((s, a) => s + a.price, 0);
   const handleSubmitUpgrades = () => {
-    if (!project?.id || upgradeCart.length === 0) return;
+    if (isAccountPreview || !project?.id || upgradeCart.length === 0) return;
     upgradeCart.forEach((addon) => {
       requestUpgradeMutation.mutate({ projectId: project.id, featureId: addon.id, featureLabel: addon.label, featurePrice: addon.price, clientNotes: upgradeNotes || undefined });
     });
@@ -942,7 +983,7 @@ export default function ClientPortal() {
             })}
             <div ref={messagesEndRef} />
           </div>
-          <div className="px-5 py-4 border-t border-gray-100 flex gap-3">
+          {!isAccountPreview && <div className="px-5 py-4 border-t border-gray-100 flex gap-3">
             <textarea value={msgText} onChange={(e) => setMsgText(e.target.value)}
               placeholder="Type a message…" rows={2}
               className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-gray-800 placeholder:text-gray-400 text-sm resize-none focus:outline-none focus:border-blue-400 transition-all"
@@ -957,7 +998,7 @@ export default function ClientPortal() {
               className="self-end px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white transition-all disabled:opacity-40 flex items-center gap-2">
               {sendMessageMutation.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             </button>
-          </div>
+          </div>}
         </div>
       );
     }
@@ -1025,6 +1066,7 @@ export default function ClientPortal() {
 
     // ── NEW REQUEST ───────────────────────────────────────────────────────────
     if (activeNav === "new-request") {
+      if (isAccountPreview) return <p className="text-sm text-gray-600">New requests are disabled in admin preview.</p>;
       return (
         <div className="max-w-xl">
           <h2 className="text-base font-bold text-gray-900 mb-5">Submit a Change Request</h2>
@@ -1068,7 +1110,7 @@ export default function ClientPortal() {
             {filteredAddons.map((addon) => {
               const inCart = isInCart(addon.id);
               return (
-                <button key={addon.id} onClick={() => toggleCart(addon)}
+                <button key={addon.id} disabled={isAccountPreview} onClick={() => toggleCart(addon)}
                   className={`text-left p-4 rounded-2xl border transition-all ${inCart ? "border-blue-400 bg-blue-50 ring-1 ring-blue-200" : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm"}`}>
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <p className="text-sm font-semibold text-gray-800 leading-tight">{addon.label}</p>
@@ -1078,7 +1120,7 @@ export default function ClientPortal() {
                     </div>
                   </div>
                   {addon.description && <p className="text-xs text-gray-400">{addon.description}</p>}
-                  <p className="text-xs text-gray-300 mt-1.5">{inCart ? "✓ Added to request" : "Click to add"}</p>
+                  {!isAccountPreview && <p className="text-xs text-gray-300 mt-1.5">{inCart ? "✓ Added to request" : "Click to add"}</p>}
                 </button>
               );
             })}
@@ -1125,7 +1167,7 @@ export default function ClientPortal() {
               <h2 className="text-base font-bold text-gray-900">Website Analytics</h2>
               <p className="text-xs text-gray-400 mt-0.5">Real-time performance data for your website</p>
             </div>
-            <button onClick={() => utils.clientPortal.getAnalytics.invalidate()}
+            <button onClick={() => isAccountPreview ? accountPreviewQuery.refetch() : utils.clientPortal.getAnalytics.invalidate()}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
               {analyticsQuery.isFetching ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
               Refresh
@@ -1243,7 +1285,7 @@ export default function ClientPortal() {
               <h2 className="text-base font-bold text-gray-900">Performance Report</h2>
               <p className="text-xs text-gray-400 mt-0.5">Google Lighthouse scores for your website</p>
             </div>
-            <button onClick={() => utils.clientPortal.getAnalytics.invalidate()}
+            <button onClick={() => isAccountPreview ? accountPreviewQuery.refetch() : utils.clientPortal.getAnalytics.invalidate()}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors">
               {analyticsQuery.isFetching ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
               Re-analyze
@@ -1344,14 +1386,19 @@ export default function ClientPortal() {
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
             <h3 className="text-sm font-semibold text-gray-700 mb-3">Your Plan</h3>
             <div className="grid grid-cols-2 gap-4">
-              {setupFee && setupFee > 0 && (
+              {setupFee && setupFee > 0 && (isAccountPreview ? (
+                <div className="p-4 rounded-xl bg-amber-50 border border-amber-100">
+                  <p className="text-xs font-semibold text-amber-700">Setup fee</p>
+                  <p className="text-2xl font-bold text-amber-900">${setupFee.toLocaleString()}</p>
+                </div>
+              ) : (
                 <SetupFeeCard
                   setupFee={setupFee}
                   projectId={project.id}
                   adminPreviewToken={adminPreviewToken}
                   accessToken={project.accessToken ?? undefined}
                 />
-              )}
+              ))}
               {monthlyPrice && monthlyPrice > 0 && (
                 <div className="p-4 rounded-xl bg-blue-50 border border-blue-100">
                   <p className="text-[11px] text-blue-500 font-semibold uppercase tracking-wide mb-1">Monthly Retainer</p>
@@ -1558,6 +1605,13 @@ export default function ClientPortal() {
             {initials}
           </div>
         </header>
+
+        {isAccountPreview && (
+          <div className="flex items-center justify-between gap-4 bg-amber-50 border-b border-amber-200 px-6 py-2 text-sm text-amber-900">
+            <span>Read-only admin preview · {project.businessName}</span>
+            <Link href={adminAccountHref} className="font-semibold underline">Back to customer</Link>
+          </div>
+        )}
 
         {/* SCROLLABLE BODY */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
