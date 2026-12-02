@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Search, ArrowRight, ArrowLeft, Clock, BookOpen, GraduationCap, Trophy, CheckCircle2, Play, Presentation, ExternalLink, Swords, Dumbbell, Leaf, UtensilsCrossed, Wrench, Heart, LucideIcon } from "lucide-react";
+import { Search, ArrowRight, ArrowLeft, Clock, BookOpen, GraduationCap, Trophy, CheckCircle2, Play, Presentation, ExternalLink, FileText, Swords, Dumbbell, Leaf, UtensilsCrossed, Wrench, Heart, LucideIcon } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import LessonViewer from "@/components/LessonViewer";
@@ -1290,7 +1290,16 @@ function SalesDeckCard({ deck }: { deck: SalesDeck }) {
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-type MainTab = "articles" | "lessons" | "decks";
+type MainTab = "articles" | "lessons" | "decks" | "documents";
+
+const KNOWLEDGE_DOCUMENTS = [
+  {
+    title: "FlowSites Website Consultation",
+    description: "Source consultation document covering the FlowSites website strategy, services, and client discovery process.",
+    fileName: "FlowSites_Website_Consultation(1).pdf",
+    url: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/dndLyIJsSWvvEoCw.pdf",
+  },
+] as const;
 
 export default function KnowledgeCenter({ embedded = false }: { embedded?: boolean } = {}) {
   const [mainTab, setMainTab] = useState<MainTab>("articles");
@@ -1379,6 +1388,18 @@ export default function KnowledgeCenter({ embedded = false }: { embedded?: boole
           <Presentation size={15} /> Sales Decks
           <span className="bg-slate-100 text-slate-700 text-xs px-1.5 py-0.5 rounded-full">{SALES_DECKS.length}</span>
         </button>
+        <button
+          role="tab" aria-selected={mainTab === "documents"}
+          onClick={() => setMainTab("documents")}
+          className={`flex items-center gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+            mainTab === "documents"
+              ? "bg-blue-600 text-white shadow"
+              : "text-slate-500 hover:text-slate-900"
+          }`}
+        >
+          <FileText size={15} /> Documents
+          <span className="bg-slate-100 text-slate-700 text-xs px-1.5 py-0.5 rounded-full">{KNOWLEDGE_DOCUMENTS.length}</span>
+        </button>
       </div>
 
       {/* ── ARTICLES TAB ── */}
@@ -1445,6 +1466,42 @@ export default function KnowledgeCenter({ embedded = false }: { embedded?: boole
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {SALES_DECKS.map(deck => (
               <SalesDeckCard key={deck.id} deck={deck} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── DOCUMENTS TAB ── */}
+      {mainTab === "documents" && (
+        <div>
+          <div className="mb-6">
+            <p className="text-slate-500 text-sm">
+              Reference documents for client consultations, discovery, and service planning.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {KNOWLEDGE_DOCUMENTS.map(document => (
+              <article
+                key={document.fileName}
+                className="group bg-white border border-slate-200 rounded-2xl p-6 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-600/10 transition-all duration-300"
+              >
+                <div className="flex items-start justify-between gap-4 mb-5">
+                  <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <FileText size={24} />
+                  </div>
+                  <Badge className="bg-slate-100 text-slate-600 border-0">PDF</Badge>
+                </div>
+                <h2 className="text-lg font-bold text-slate-900 mb-2">{document.title}</h2>
+                <p className="text-sm leading-relaxed text-slate-500 mb-6">{document.description}</p>
+                <a
+                  href={document.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900 transition-colors"
+                >
+                  Open consultation PDF <ExternalLink size={15} />
+                </a>
+              </article>
             ))}
           </div>
         </div>

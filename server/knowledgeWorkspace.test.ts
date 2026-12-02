@@ -100,8 +100,8 @@ describe("Admin Knowledge workspace source regressions", () => {
     const tablists = openingTags(knowledge, "div").filter(tag => attribute(tag, "role") === '"tablist"');
     expect(tablists).toHaveLength(1);
     const tabs = openingTags(knowledge, "button").filter(tag => attribute(tag, "onClick")?.includes("setMainTab("));
-    expect(tabs).toHaveLength(3);
-    for (const tab of ["articles", "lessons", "decks"]) {
+    expect(tabs).toHaveLength(4);
+    for (const tab of ["articles", "lessons", "decks", "documents"]) {
       const button = tabs.find(tag => attribute(tag, "onClick")?.includes(`setMainTab("${tab}")`));
       expect(button, `${tab} tab`).toBeDefined();
       expect(attribute(button!, "role")).toBe('"tab"');
