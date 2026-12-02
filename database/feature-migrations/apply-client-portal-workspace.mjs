@@ -2,6 +2,14 @@ import { readFile } from "node:fs/promises";
 import mysql from "mysql2/promise";
 
 const expected = {
+  portal_lead_events: {
+    columns: ["id", "projectId", "eventId"],
+    unique: ["id", "projectId,eventId"],
+  },
+  portal_website_checks: {
+    columns: ["id", "projectId", "checkedAt", "reachable", "statusCode"],
+    unique: ["id", "projectId,checkedAt"],
+  },
   heatmap_clicks: {
     columns: ["id", "projectId", "pagePath", "xPct", "yPct", "sessionId", "deviceType", "createdAt"],
     unique: ["id"],

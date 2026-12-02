@@ -280,6 +280,8 @@ export function PortalOverview({
     previewUrl,
     activity,
     siteCheck,
+    observedUptime,
+    uptimeCheckCount,
   } = query.data;
   const url = portalWebsiteUrl(websiteDomain, previewUrl);
   return (
@@ -311,10 +313,19 @@ export function PortalOverview({
         </button>
         <div className={card}>
           <Activity size={19} className="mb-2 text-blue-600" />
-          <p className="text-sm text-slate-600">Website status</p>
+          <p className="text-sm text-slate-600">Observed uptime</p>
           <strong className="text-lg">
-            {siteCheck?.reachable ? "Online" : "Not verified"}
+            {observedUptime == null
+              ? siteCheck?.reachable
+                ? "Online"
+                : "Waiting for checks"
+              : `${observedUptime.toFixed(1)}%`}
           </strong>
+          {observedUptime != null && (
+            <p className="mt-1 text-xs text-slate-500">
+              Based on {uptimeCheckCount} scheduled checks
+            </p>
+          )}
         </div>
       </div>
       <div
@@ -398,9 +409,14 @@ export function PortalOverview({
               <h2 className="flex items-center gap-2 font-bold">
                 <Globe size={17} /> Website health
               </h2>
-              {siteCheck?.reachable && (
-                <p className="mt-2 text-sm font-semibold text-emerald-700">
-                  Live HTTPS check passed ·{" "}
+              {siteCheck && (
+                <p
+                  className={`mt-2 text-sm font-semibold ${siteCheck.reachable ? "text-emerald-700" : "text-amber-700"}`}
+                >
+                  {siteCheck.reachable
+                    ? "Live HTTPS check passed"
+                    : "Latest HTTPS check did not pass"}{" "}
+                  ·{" "}
                   {new Date(siteCheck.checkedAt).toLocaleTimeString([], {
                     hour: "numeric",
                     minute: "2-digit",

@@ -209,7 +209,9 @@ function PagesTab() {
 }
 
 function SnippetBox({ token }: { token: string }) {
-  const snippet = `<script>\n(function(){\n  var sid=sessionStorage.getItem('_fs_sid');\n  if(!sid){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem('_fs_sid',sid);}\n  var t='${token}';\n  fetch(window.location.origin+'/api/trpc/analytics.track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({json:{token:t,path:location.pathname,sessionId:sid,referrer:document.referrer,userAgent:navigator.userAgent,href:location.href}})}).catch(function(){});\n})();\n<\/script>`;
+  const snippet = `<script src="https://flow-sites.com/flowsites-analytics.js" data-token="${token}" defer></script>
+<!-- After analytics consent: call window.FlowSitesAnalytics.enable({ paths: ["/", "/about", "/services", "/contact"] }); -->
+<!-- When consent is revoked: call window.FlowSitesAnalytics.disable(); -->`;
   return (
     <div>
       <pre className="bg-gray-50 rounded-xl p-4 text-xs text-gray-700 overflow-x-auto whitespace-pre-wrap break-all select-all border border-gray-100">{snippet}</pre>

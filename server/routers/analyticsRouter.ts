@@ -15,13 +15,22 @@
 import { z } from "zod";
 import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
 import crypto from "crypto";
+import { TRPCError } from "@trpc/server";
+import type { TrpcContext } from "../_core/context";
+import { assertStrictAdminAccess } from "../adminCommandCenterAuth";
 import { recordMyDojoPageView } from "../myDojoTraffic";
+import {
+  recordWebsiteEvent,
+  trackingEvent,
+  websiteOrigins,
+} from "../websiteTracking";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 function detectDevice(ua: string): "desktop" | "mobile" | "tablet" {
   if (/tablet|ipad|playbook|silk/i.test(ua)) return "tablet";
-  if (/mobile|android|iphone|ipod|blackberry|windows phone/i.test(ua)) return "mobile";
+  if (/mobile|android|iphone|ipod|blackberry|windows phone/i.test(ua))
+    return "mobile";
   return "desktop";
 }
 
@@ -38,7 +47,7 @@ function parseUtm(url: string) {
   }
 }
 
-async function getOrCreateToken(projectId: number): Promise<string> {
+export async function getOrCreateToken(projectId: number): Promise<string> {
   const { getDb } = await import("../db");
   const { analyticsTokens } = await import("../../drizzle/schema");
   const { eq } = await import("drizzle-orm");
@@ -54,20 +63,119 @@ async function getOrCreateToken(projectId: number): Promise<string> {
   if (existing.length > 0) return existing[0].token;
 
   const token = crypto.randomBytes(24).toString("hex");
-  await db.insert(analyticsTokens).values({ projectId, token });
-  return token;
+  await db
+    .insert(analyticsTokens)
+    .values({ projectId, token })
+    .onDuplicateKeyUpdate({ set: { projectId } });
+  const [created] = await db
+    .select({ token: analyticsTokens.token })
+    .from(analyticsTokens)
+    .where(eq(analyticsTokens.projectId, projectId))
+    .limit(1);
+  if (!created) throw new Error("Tracking setup unavailable");
+  return created.token;
+}
+
+async function assertProjectAccess(ctx: TrpcContext, projectId: number) {
+  try {
+    await assertStrictAdminAccess(ctx);
+    return;
+  } catch (error) {
+    if (!(error instanceof TRPCError) || error.code !== "FORBIDDEN")
+      throw error;
+  }
+  if (!ctx.user?.openId) throw new TRPCError({ code: "FORBIDDEN" });
+  const { getDb } = await import("../db");
+  const { clientProjects, clientAccounts } = await import(
+    "../../drizzle/schema"
+  );
+  const { and, eq, isNull } = await import("drizzle-orm");
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE" });
+  const [project] = await db
+    .select({ id: clientProjects.id })
+    .from(clientProjects)
+    .where(
+      and(
+        eq(clientProjects.id, projectId),
+        eq(clientProjects.clientOpenId, ctx.user.openId),
+        isNull(clientProjects.portalAccessRevokedAt)
+      )
+    )
+    .limit(1);
+  if (project) return;
+  const [account] = await db
+    .select({ id: clientAccounts.id })
+    .from(clientAccounts)
+    .innerJoin(clientProjects, eq(clientAccounts.projectId, clientProjects.id))
+    .where(
+      and(
+        eq(clientAccounts.projectId, projectId),
+        eq(clientAccounts.clientOpenId, ctx.user.openId),
+        isNull(clientAccounts.removedAt),
+        isNull(clientProjects.portalAccessRevokedAt)
+      )
+    )
+    .limit(1);
+  if (!account) throw new TRPCError({ code: "FORBIDDEN" });
 }
 
 // ── router ───────────────────────────────────────────────────────────────────
 
 export const analyticsRouter = router({
+  bootstrapWebsite: publicProcedure.query(async ({ ctx }) => {
+    const origin = ctx.req.headers.origin;
+    if (!origin || !websiteOrigins(origin).includes(origin))
+      return { token: null };
+    ctx.res.setHeader("Cache-Control", "private, no-store");
+    const { getDb } = await import("../db");
+    const { clientProjects, clientAccounts } = await import(
+      "../../drizzle/schema"
+    );
+    const { and, eq, inArray, isNull } = await import("drizzle-orm");
+    const db = await getDb();
+    if (!db) return { token: null };
+    const domains = websiteOrigins(origin).flatMap(site => [
+      site,
+      site + "/",
+      new URL(site).hostname,
+      new URL(site).hostname + "/",
+    ]);
+    const rows = await db
+      .selectDistinct({ id: clientProjects.id })
+      .from(clientProjects)
+      .innerJoin(
+        clientAccounts,
+        eq(clientAccounts.projectId, clientProjects.id)
+      )
+      .where(
+        and(
+          inArray(clientProjects.websiteDomain, domains),
+          isNull(clientProjects.portalAccessRevokedAt),
+          isNull(clientAccounts.removedAt)
+        )
+      )
+      .limit(2);
+    if (rows.length !== 1) return { token: null };
+    return { token: await getOrCreateToken(rows[0].id) };
+  }),
+
+  trackWebsite: publicProcedure
+    .input(trackingEvent)
+    .mutation(async ({ ctx, input }) =>
+      recordWebsiteEvent(ctx.req.headers.origin, input)
+    ),
   trackMyDojo: publicProcedure
-    .input(z.object({
-      path: z.string().max(100),
-      sessionId: z.string().uuid(),
-      device: z.enum(["desktop", "mobile", "tablet"]),
-    }))
-    .mutation(async ({ ctx, input }) => recordMyDojoPageView(ctx.req.headers.origin, input)),
+    .input(
+      z.object({
+        path: z.string().max(100),
+        sessionId: z.string().uuid(),
+        device: z.enum(["desktop", "mobile", "tablet"]),
+      })
+    )
+    .mutation(async ({ ctx, input }) =>
+      recordMyDojoPageView(ctx.req.headers.origin, input)
+    ),
 
   /**
    * Called by the JS snippet on the client's website.
@@ -86,7 +194,9 @@ export const analyticsRouter = router({
     )
     .mutation(async ({ input }) => {
       const { getDb } = await import("../db");
-      const { pageViews, analyticsTokens } = await import("../../drizzle/schema");
+      const { pageViews, analyticsTokens } = await import(
+        "../../drizzle/schema"
+      );
       const { eq } = await import("drizzle-orm");
       const db = await getDb();
       if (!db) return { ok: false };
@@ -123,7 +233,9 @@ export const analyticsRouter = router({
    */
   getToken: publicProcedure
     .input(z.object({ projectId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertProjectAccess(ctx, input.projectId);
+      ctx.res.setHeader("Cache-Control", "private, no-store");
       const token = await getOrCreateToken(input.projectId);
       return { token };
     }),
@@ -139,7 +251,9 @@ export const analyticsRouter = router({
         days: z.number().min(7).max(365).default(30),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertProjectAccess(ctx, input.projectId);
+      ctx.res.setHeader("Cache-Control", "private, no-store");
       const { getDb } = await import("../db");
       const { pageViews } = await import("../../drizzle/schema");
       const { and, gte, sql, count } = await import("drizzle-orm");
@@ -151,9 +265,13 @@ export const analyticsRouter = router({
 
       const rows = await db
         .select({
-          day: sql<string>`DATE_FORMAT(${pageViews.createdAt}, '%Y-%m-%d')`.as("day"),
+          day: sql<string>`DATE_FORMAT(${pageViews.createdAt}, '%Y-%m-%d')`.as(
+            "day"
+          ),
           views: count(pageViews.id).as("views"),
-          visitors: sql<number>`COUNT(DISTINCT ${pageViews.sessionId})`.as("visitors"),
+          visitors: sql<number>`COUNT(DISTINCT ${pageViews.sessionId})`.as(
+            "visitors"
+          ),
         })
         .from(pageViews)
         .where(
@@ -179,7 +297,7 @@ export const analyticsRouter = router({
         );
 
       return {
-        daily: rows.map((r) => ({
+        daily: rows.map(r => ({
           day: String(r.day),
           views: Number(r.views),
           visitors: Number(r.visitors),
@@ -200,7 +318,9 @@ export const analyticsRouter = router({
         limit: z.number().min(1).max(20).default(5),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertProjectAccess(ctx, input.projectId);
+      ctx.res.setHeader("Cache-Control", "private, no-store");
       const { getDb } = await import("../db");
       const { pageViews } = await import("../../drizzle/schema");
       const { and, gte, sql, count, desc } = await import("drizzle-orm");
@@ -214,7 +334,9 @@ export const analyticsRouter = router({
         .select({
           path: pageViews.pagePath,
           views: count(pageViews.id).as("views"),
-          visitors: sql<number>`COUNT(DISTINCT ${pageViews.sessionId})`.as("visitors"),
+          visitors: sql<number>`COUNT(DISTINCT ${pageViews.sessionId})`.as(
+            "visitors"
+          ),
         })
         .from(pageViews)
         .where(
@@ -227,7 +349,7 @@ export const analyticsRouter = router({
         .orderBy(desc(count(pageViews.id)))
         .limit(input.limit);
 
-      return rows.map((r) => ({
+      return rows.map(r => ({
         path: r.path,
         views: Number(r.views),
         visitors: Number(r.visitors),
@@ -244,7 +366,9 @@ export const analyticsRouter = router({
         days: z.number().min(7).max(365).default(30),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertProjectAccess(ctx, input.projectId);
+      ctx.res.setHeader("Cache-Control", "private, no-store");
       const { getDb } = await import("../db");
       const { pageViews } = await import("../../drizzle/schema");
       const { and, gte, sql, count, desc } = await import("drizzle-orm");
@@ -299,7 +423,8 @@ export const analyticsRouter = router({
    */
   ensureToken: protectedProcedure
     .input(z.object({ projectId: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertStrictAdminAccess(ctx);
       const token = await getOrCreateToken(input.projectId);
       return { token };
     }),

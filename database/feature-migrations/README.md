@@ -32,3 +32,17 @@ Feature migrations in this directory must be additive. They must not remove appl
 Apply `2026-12-02-client-portal-workspace.sql` before deploying the client portal workspace. The new tables store team invitations, captured website leads, and hashed per-project lead integration keys. Existing billing and portal sessions do not need a backfill.
 
 Generate the integration key from the owner's Leads tab. Keep it in the website server's secrets and have that server submit validated inquiries to `portalWorkspace.submitWebsiteLead`, using the same tRPC SuperJSON JSON envelope as the portal. For an unbatched request, POST to `/api/trpc/portalWorkspace.submitWebsiteLead` with `Content-Type: application/json` and a body like `{"json":{"integrationKey":"<server secret>","name":"Example","email":"example@example.com","source":"Contact form"}}`. The endpoint accepts a phone instead of email and an optional message. Existing website forms require this connection before they populate the Leads tab.
+
+### Website delivery checklist
+
+Every FlowSites-built public website can use the same script:
+
+```html
+<script src="https://flow-sites.com/flowsites-analytics.js" defer></script>
+```
+
+Assign a unique public HTTPS domain to the linked client project first. In the site's analytics consent callback, once the script is loaded, call `window.FlowSitesAnalytics.enable({ paths: ["/", "/about", "/services", "/contact"] })` with the actual public marketing paths. Call `window.FlowSitesAnalytics.disable()` when consent is revoked. The script emits anonymous page views, campaign labels, and normalized click coordinates. It does not collect private-page content or form fields. It skips embedded dashboard previews.
+
+The customer's administrator can check the last received event and generate the server-side lead integration key from Customers → Website integrations. Forward only successful website form submissions to the lead endpoint from the website backend using that key. Scheduled HTTPS checks begin for linked projects with a public domain; the uptime percentage represents recorded checks in the chosen period.
+
+Existing websites require their own consent adapter and form integration. Historical statistics require an authorized analytics-provider API or export.
