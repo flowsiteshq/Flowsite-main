@@ -2,6 +2,18 @@ import { readFile } from "node:fs/promises";
 import mysql from "mysql2/promise";
 
 const expected = {
+  heatmap_clicks: {
+    columns: ["id", "projectId", "pagePath", "xPct", "yPct", "sessionId", "deviceType", "createdAt"],
+    unique: ["id"],
+  },
+  analytics_tokens: {
+    columns: ["id", "projectId", "token", "createdAt"],
+    unique: ["id", "projectId", "token"],
+  },
+  page_views: {
+    columns: ["id", "projectId", "pagePath", "sessionId", "referrer", "utmSource", "utmMedium", "utmCampaign", "deviceType", "country", "createdAt"],
+    unique: ["id"],
+  },
   portal_team_members: {
     columns: ["id", "projectId", "email", "inviteHash", "inviteExpiresAt", "sessionHash", "sessionExpiresAt", "acceptedAt", "createdAt"],
     unique: ["id", "inviteHash", "sessionHash", "projectId,email"],

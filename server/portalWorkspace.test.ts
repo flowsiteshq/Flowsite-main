@@ -8,6 +8,7 @@ import { portalWorkspaceRouter } from "./routers/portalWorkspaceRouter";
 import {
   clientProjects,
   portalTeamMembers,
+  pageViews,
   portalWebsiteLeads,
 } from "../drizzle/schema";
 
@@ -78,6 +79,65 @@ describe("client portal workspace authorization", () => {
       caller.setLeadStatus({ projectId: 17, leadId: 12, status: "closed" })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("keeps Overview usable when traffic queries fail", async () => {
+    const activity = [{ id: 12, name: "Demo inquiry", createdAt: new Date() }];
+    const select = vi.fn((fields?: Record<string, unknown>) => ({
+      from: (table: unknown) => ({
+        where: () => {
+          const rows =
+            table === portalTeamMembers
+              ? [{ projectId: 17 }]
+              : table === clientProjects
+                ? [
+                    {
+                      id: 17,
+                      businessName: "Demo site",
+                      websiteDomain: "example.com",
+                    },
+                  ]
+                : fields?.total
+                  ? [{ total: 1 }]
+                  : activity;
+          const result =
+            table === pageViews
+              ? Promise.reject(
+                  Object.assign(new Error("SQL details"), {
+                    code: "ER_NO_SUCH_TABLE",
+                  })
+                )
+              : Promise.resolve(rows);
+          const ordered = () => Object.assign(result, { limit: () => result });
+          return Object.assign(result, {
+            groupBy: () => ({ orderBy: ordered }),
+            orderBy: ordered,
+            limit: () => result,
+          });
+        },
+      }),
+    }));
+    installDb({ select });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const caller = portalWorkspaceRouter.createCaller(
+        context({ flowsites_team_viewer: "viewer-secret" })
+      );
+      await expect(
+        caller.overview({ teamProjectId: 17 })
+      ).resolves.toMatchObject({
+        businessName: "Demo site",
+        websiteDomain: "example.com",
+        views: null,
+        sessions: null,
+        leads: 1,
+        campaigns: null,
+        activity,
+      });
+      expect(log.mock.calls.flat()).not.toContain("SQL details");
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("does not issue a viewer cookie if an invitation was concurrently consumed", async () => {

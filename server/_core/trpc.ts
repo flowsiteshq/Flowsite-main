@@ -5,6 +5,12 @@ import type { TrpcContext } from "./context";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
+  errorFormatter({ shape, error, path }) {
+    if (path?.startsWith("portalWorkspace.") && error.code === "INTERNAL_SERVER_ERROR") {
+      return { ...shape, message: "The workspace is temporarily unavailable.", data: { ...shape.data, stack: undefined } };
+    }
+    return shape;
+  },
 });
 
 export const router = t.router;
