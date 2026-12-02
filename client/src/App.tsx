@@ -78,6 +78,7 @@ import Interested from "./pages/Interested";
 import AIServices from "./pages/AIServices";
 import AIVideoStudio from "./pages/AIVideoStudio";
 import FreeWebsite from "./pages/FreeWebsite";
+import FreeWebsiteOffer from "./pages/FreeWebsiteOffer";
 import { leadCaptureHref } from "./lib/leadCapture";
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -126,6 +127,7 @@ function Router() {
         <Route path="/ai-services" component={AIServices} />
         <Route path="/ai-video-studio" component={AIVideoStudio} />
         <Route path="/free-website" component={FreeWebsite} />
+        <Route path="/free-website-offer" component={FreeWebsiteOffer} />
         <Route path="/schedule" component={BookCall} />
         <Route path="/book-call" component={BookCall} />
         <Route path="/budget-wizard">

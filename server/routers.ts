@@ -1833,6 +1833,74 @@ export const appRouter = router({
       }),
   }),
   leads: router({
+    captureCampaignInquiry: publicProcedure
+      .input(z.object({
+        contactName: z.string().trim().min(2).max(255),
+        businessName: z.string().trim().min(2).max(255),
+        email: z.string().trim().email().max(320),
+        phone: z.string().trim().min(7).max(50).refine(value => value.replace(/\D/g, "").length >= 7, "Enter a valid phone number"),
+        industry: z.string().trim().min(2).max(100),
+        website: z.string().trim().max(500).default(""),
+        interests: z.array(z.enum(["Website design", "Lead generation", "AI automation", "Custom software", "AI video production"])).min(1).max(5),
+        campaignSource: z.string().trim().max(100).default(""),
+        campaignName: z.string().trim().max(150).default(""),
+        campaignMedium: z.string().trim().max(100).default(""),
+        campaignContent: z.string().trim().max(150).default(""),
+      }))
+      .mutation(async ({ input }) => {
+        const { createWizardSubmission } = await import("./db");
+        const social = /^(facebook|fb|meta|instagram|ig)$/i.test(input.campaignSource);
+        const submission = await createWizardSubmission({
+          contactName: input.contactName,
+          businessName: input.businessName,
+          businessType: input.industry,
+          email: input.email.toLowerCase(),
+          phone: input.phone,
+          website: input.website || undefined,
+          colorScheme: "not_specified",
+          primaryGoal: input.interests.join(", "),
+          timeline: "flexible",
+          budget: "free_website_49_monthly_offer",
+          source: social ? "social" : "website",
+          additionalNotes: [
+            "Free Website Offer landing page ($49/month hosting and maintenance).",
+            `Interested in: ${input.interests.join(", ")}`,
+            input.campaignSource && `Campaign source: ${input.campaignSource}`,
+            input.campaignMedium && `Campaign medium: ${input.campaignMedium}`,
+            input.campaignName && `Campaign: ${input.campaignName}`,
+            input.campaignContent && `Campaign content: ${input.campaignContent}`,
+          ].filter(Boolean).join("\n"),
+        });
+        // Notifications are secondary to the saved CRM inquiry.
+        const outcomes = await Promise.allSettled([
+          import("./email").then(({ sendEmail }) => sendEmail({
+            to: input.email,
+            subject: "Your FlowSites website inquiry",
+            html: '<p>Thank you for requesting a FlowSites website. We received your inquiry.</p><p><a href="https://flow-sites.com/schedule">Choose a time for your free consultation</a> to discuss your business and the $49/month website offer.</p><p>FlowSites</p>',
+          })),
+          import("./_core/notification").then(({ notifyOwner }) => notifyOwner({
+            title: `New Free Website Lead: ${input.businessName}`,
+            content: `${input.contactName} from ${input.businessName} requested the free website offer.\nEmail: ${input.email}\nPhone: ${input.phone}\nServices: ${input.interests.join(", ")}\nCampaign: ${input.campaignSource || "Website"} ${input.campaignName}\nView in Admin Leads.`,
+          })),
+        ]);
+        if (outcomes.some(result => result.status === "rejected" || result.value === false)) {
+          console.warn(`[Free Website Offer] Notification unavailable for lead ${submission.id}`);
+        }
+        const ownerNotification = outcomes[1];
+        if (ownerNotification.status === "rejected" || ownerNotification.value === false) {
+          try {
+            const { sendEmail } = await import("./email");
+            await sendEmail({
+              to: "help@flow-sites.com",
+              subject: "New FlowSites free website inquiry",
+              html: '<p>A new inquiry is ready in your CRM.</p><p><a href="https://flow-sites.com/flowsites-admin-leads">Review leads</a></p>',
+            });
+          } catch {
+            console.warn(`[Free Website Offer] Backup notification unavailable for lead ${submission.id}`);
+          }
+        }
+        return { success: true };
+      }),
     captureExitIntent: publicProcedure
       .input(
         z.object({
