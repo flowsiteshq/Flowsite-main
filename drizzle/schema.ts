@@ -1343,3 +1343,17 @@ export const portalLeadIngestKeys = mysqlTable("portal_lead_ingest_keys", {
   projectId: int("projectId").primaryKey(),
   keyHash: varchar("keyHash", { length: 64 }).notNull().unique(),
 });
+
+export const portalWebsiteChecks = mysqlTable("portal_website_checks", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  checkedAt: timestamp("checkedAt").notNull(),
+  reachable: int("reachable").notNull(),
+  statusCode: int("statusCode"),
+}, table => [uniqueIndex("portal_website_check_interval").on(table.projectId, table.checkedAt)]);
+
+export const portalLeadEvents = mysqlTable("portal_lead_events", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  eventId: varchar("eventId", { length: 120 }).notNull(),
+}, table => [uniqueIndex("portal_lead_event_project_id").on(table.projectId, table.eventId)]);

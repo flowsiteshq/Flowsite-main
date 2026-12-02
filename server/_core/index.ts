@@ -7,6 +7,7 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
+import { startWebsiteMonitor } from "../websiteMonitor";
 import { myDojoOrigins } from "../myDojoTraffic";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -134,6 +135,15 @@ async function startServer() {
     next();
   });
 
+  // Public tracking accepts anonymous events. The router validates the registered site origin.
+  app.use(["/api/trpc/analytics.trackWebsite", "/api/trpc/analytics.bootstrapWebsite"], (req, res, next) => {
+    res.set("Access-Control-Allow-Origin", "*");
+    res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.set("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+    next();
+  });
+
   // tRPC API
   app.use(
     "/api/trpc",
@@ -159,6 +169,7 @@ async function startServer() {
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
+    startWebsiteMonitor();
   });
 }
 

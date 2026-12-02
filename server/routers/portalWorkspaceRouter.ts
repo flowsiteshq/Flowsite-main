@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   and,
   asc,
@@ -8,6 +8,7 @@ import {
   gt,
   gte,
   isNotNull,
+  inArray,
   isNull,
   sql,
 } from "drizzle-orm";
@@ -15,17 +16,22 @@ import { TRPCError } from "@trpc/server";
 import { Resend } from "resend";
 import { z } from "zod";
 import {
+  analyticsTokens,
   clientAccounts,
   clientPortalSessions,
   clientProjects,
   heatmapClicks,
   pageViews,
   portalLeadIngestKeys,
+  portalLeadEvents,
   portalTeamMembers,
   portalWebsiteLeads,
+  portalWebsiteChecks,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { checkMyDojoSite } from "../myDojoTraffic";
+import { websiteOrigins } from "../websiteTracking";
+import { getOrCreateToken } from "./analyticsRouter";
 import { assertStrictAdminAccess } from "../adminCommandCenterAuth";
 import type { TrpcContext } from "../_core/context";
 import { ENV } from "../_core/env";
@@ -174,7 +180,94 @@ async function sendTeamAccessLink(
   if (result.error) throw new Error(result.error.message);
 }
 
+async function getTrackingStatus(ctx: TrpcContext, accountId: number) {
+  const { db, project } = await resolveProject(ctx, {
+    previewAccountId: accountId,
+  });
+  privateResponse(ctx);
+  const [[token], [lastVisit], [lastClick], [lastLead], [leadKey]] =
+    await Promise.all([
+      db
+        .select({ token: analyticsTokens.token })
+        .from(analyticsTokens)
+        .where(eq(analyticsTokens.projectId, project.id))
+        .limit(1),
+      db
+        .select({ recordedAt: pageViews.createdAt })
+        .from(pageViews)
+        .where(eq(pageViews.projectId, project.id))
+        .orderBy(desc(pageViews.createdAt))
+        .limit(1),
+      db
+        .select({ recordedAt: heatmapClicks.createdAt })
+        .from(heatmapClicks)
+        .where(eq(heatmapClicks.projectId, project.id))
+        .orderBy(desc(heatmapClicks.createdAt))
+        .limit(1),
+      db
+        .select({ recordedAt: portalWebsiteLeads.createdAt })
+        .from(portalWebsiteLeads)
+        .where(eq(portalWebsiteLeads.projectId, project.id))
+        .orderBy(desc(portalWebsiteLeads.createdAt))
+        .limit(1),
+      db
+        .select({ projectId: portalLeadIngestKeys.projectId })
+        .from(portalLeadIngestKeys)
+        .where(eq(portalLeadIngestKeys.projectId, project.id))
+        .limit(1),
+    ]);
+  return {
+    domain: project.websiteDomain,
+    origins: websiteOrigins(project.websiteDomain),
+    token: token?.token ?? null,
+    lastVisit: lastVisit?.recordedAt ?? null,
+    lastClick: lastClick?.recordedAt ?? null,
+    lastLead: lastLead?.recordedAt ?? null,
+    hasLeadKey: !!leadKey,
+  };
+}
+
+async function rotateLeadKey(
+  db: Awaited<ReturnType<typeof database>>,
+  projectId: number
+) {
+  const integrationKey = secret();
+  const keyHash = hash(integrationKey);
+  await db
+    .insert(portalLeadIngestKeys)
+    .values({ projectId, keyHash })
+    .onDuplicateKeyUpdate({ set: { keyHash } });
+  return { integrationKey };
+}
+
 export const portalWorkspaceRouter = router({
+  trackingStatus: publicProcedure
+    .input(z.object({ accountId: id }))
+    .query(async ({ ctx, input }) => getTrackingStatus(ctx, input.accountId)),
+  configureTracking: publicProcedure
+    .input(z.object({ accountId: id }))
+    .mutation(async ({ ctx, input }) => {
+      const { project } = await resolveProject(ctx, {
+        previewAccountId: input.accountId,
+      });
+      privateResponse(ctx);
+      if (!websiteOrigins(project.websiteDomain).length)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Set the project's public HTTPS domain first.",
+        });
+      return { token: await getOrCreateToken(project.id) };
+    }),
+  adminRotateLeadKey: publicProcedure
+    .input(z.object({ accountId: id }))
+    .mutation(async ({ ctx, input }) => {
+      const { db, project } = await resolveProject(ctx, {
+        previewAccountId: input.accountId,
+      });
+      privateResponse(ctx);
+      return rotateLeadKey(db, project.id);
+    }),
+
   overview: publicProcedure
     .input(
       scope.extend({
@@ -255,6 +348,30 @@ export const portalWorkspaceRouter = router({
           );
         }
       }
+      const healthFilter = and(
+        eq(portalWebsiteChecks.projectId, project.id),
+        gte(portalWebsiteChecks.checkedAt, since)
+      );
+      const monitorData = await Promise.all([
+        db
+          .select({
+            checks: count(),
+            passed: sql<number>`COALESCE(SUM(${portalWebsiteChecks.reachable}),0)`,
+          })
+          .from(portalWebsiteChecks)
+          .where(healthFilter),
+        db
+          .select({
+            reachable: portalWebsiteChecks.reachable,
+            checkedAt: portalWebsiteChecks.checkedAt,
+          })
+          .from(portalWebsiteChecks)
+          .where(eq(portalWebsiteChecks.projectId, project.id))
+          .orderBy(desc(portalWebsiteChecks.checkedAt))
+          .limit(1),
+      ]).catch(() => null);
+      const quality = monitorData?.[0][0];
+      const lastCheck = monitorData?.[1][0];
       const [daily, [totals]] =
         traffic.status === "fulfilled" ? traffic.value : [[], []];
       const byDate = new Map(daily.map(row => [row.date, Number(row.views)]));
@@ -264,7 +381,17 @@ export const portalWorkspaceRouter = router({
         websiteDomain: project.websiteDomain,
         previewUrl: project.previewUrl,
         role,
-        siteCheck: await checkMyDojoSite(project.websiteDomain ?? null),
+        siteCheck: lastCheck?.checkedAt
+          ? {
+              reachable: lastCheck.reachable === 1,
+              checkedAt: lastCheck.checkedAt.toISOString(),
+            }
+          : await checkMyDojoSite(project.websiteDomain ?? null),
+        observedUptime:
+          quality && Number(quality.checks) > 0
+            ? (Number(quality.passed) * 100) / Number(quality.checks)
+            : null,
+        uptimeCheckCount: Number(quality?.checks ?? 0),
         daily: Array.from({ length: input.days }, (_, offset) => {
           const date = new Date(since.getTime() + offset * 86400000)
             .toISOString()
@@ -341,13 +468,7 @@ export const portalWorkspaceRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { db, project } = await resolveProject(ctx, input, true);
       privateResponse(ctx);
-      const integrationKey = secret();
-      const keyHash = hash(integrationKey);
-      await db
-        .insert(portalLeadIngestKeys)
-        .values({ projectId: project.id, keyHash })
-        .onDuplicateKeyUpdate({ set: { keyHash } });
-      return { integrationKey };
+      return rotateLeadKey(db, project.id);
     }),
 
   submitWebsiteLead: publicProcedure
@@ -355,6 +476,10 @@ export const portalWorkspaceRouter = router({
       z
         .object({
           integrationKey: z.string().regex(/^[a-f0-9]{64}$/),
+          eventId: z
+            .string()
+            .regex(/^[a-zA-Z0-9:_-]{1,120}$/)
+            .optional(),
           name: z.string().trim().min(1).max(150),
           email: email.optional(),
           phone: z.string().trim().min(3).max(40).optional(),
@@ -367,7 +492,7 @@ export const portalWorkspaceRouter = router({
     )
     .mutation(async ({ input }) => {
       const db = await database();
-      const [tracking] = await db
+      let [tracking] = await db
         .select({ projectId: portalLeadIngestKeys.projectId })
         .from(portalLeadIngestKeys)
         .innerJoin(
@@ -381,19 +506,64 @@ export const portalWorkspaceRouter = router({
           )
         )
         .limit(1);
+      // Optional dedicated connector for the company-owned MyDojo website.
+      const myDojoKey = process.env.MYDOJO_PORTAL_LEAD_KEY;
+      if (
+        !tracking &&
+        myDojoKey &&
+        timingSafeEqual(
+          Buffer.from(hash(input.integrationKey)),
+          Buffer.from(hash(myDojoKey))
+        )
+      ) {
+        const domains = websiteOrigins("https://www.mydojoma.com").flatMap(
+          site => [
+            site,
+            site + "/",
+            new URL(site).hostname,
+            new URL(site).hostname + "/",
+          ]
+        );
+        const projects = await db
+          .selectDistinct({ projectId: clientProjects.id })
+          .from(clientProjects)
+          .innerJoin(
+            clientAccounts,
+            eq(clientAccounts.projectId, clientProjects.id)
+          )
+          .where(
+            and(
+              inArray(clientProjects.websiteDomain, domains),
+              isNull(clientProjects.portalAccessRevokedAt),
+              isNull(clientAccounts.removedAt)
+            )
+          )
+          .limit(2);
+        if (projects.length === 1) tracking = projects[0];
+      }
       if (!tracking)
         throw new TRPCError({
           code: "NOT_FOUND",
           message: "Website tracking is unavailable.",
         });
-      await db.insert(portalWebsiteLeads).values({
+      const values = {
         projectId: tracking.projectId,
         name: input.name,
         email: input.email,
         phone: input.phone,
         source: input.source,
         message: input.message,
-      });
+      };
+      if (input.eventId) {
+        await db.transaction(async tx => {
+          const [event] = await tx
+            .insert(portalLeadEvents)
+            .ignore()
+            .values({ projectId: values.projectId, eventId: input.eventId! });
+          if (event.affectedRows)
+            await tx.insert(portalWebsiteLeads).values(values);
+        });
+      } else await db.insert(portalWebsiteLeads).values(values);
       return { received: true };
     }),
 

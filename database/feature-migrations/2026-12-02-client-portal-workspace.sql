@@ -64,3 +64,19 @@ CREATE TABLE IF NOT EXISTS page_views (
 	`createdAt` timestamp NOT NULL DEFAULT (now()),
 	CONSTRAINT `page_views_id` PRIMARY KEY(`id`)
 );
+
+CREATE TABLE IF NOT EXISTS portal_website_checks (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  projectId INT NOT NULL,
+  checkedAt TIMESTAMP NOT NULL,
+  reachable INT NOT NULL,
+  statusCode INT NULL,
+  UNIQUE KEY portal_website_check_interval (projectId, checkedAt)
+);
+
+CREATE TABLE IF NOT EXISTS portal_lead_events (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  projectId INT NOT NULL,
+  eventId VARCHAR(120) NOT NULL,
+  UNIQUE KEY portal_lead_event_project_id (projectId, eventId)
+);
