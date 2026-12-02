@@ -18,9 +18,9 @@ const BASE_URL = "https://api.800.com";
 /** 800.com company ID for Mydojo Marketing */
 const COMPANY_ID = "334319";
 
-function getHeaders() {
+function getHeaders(apiKey = ENV.eightHundredApiKey) {
   return {
-    Authorization: `Bearer ${ENV.eightHundredApiKey}`,
+    Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json;charset=UTF-8",
     Accept: "application/json",
   };
@@ -52,12 +52,15 @@ export interface SendSmsResult {
 }
 
 /** Send an SMS (or MMS) message via 800.com */
-export async function sendSms(params: SendSmsParams): Promise<SendSmsResult> {
-  const sender = ENV.eightHundredSenderNumber;
+export async function sendSms(
+  params: SendSmsParams,
+  transport = { sender: ENV.eightHundredSenderNumber, apiKey: ENV.eightHundredApiKey }
+): Promise<SendSmsResult> {
+  const { sender, apiKey } = transport;
   if (!sender) {
     return { success: false, error: "800.com sender number not configured" };
   }
-  if (!ENV.eightHundredApiKey) {
+  if (!apiKey) {
     return { success: false, error: "800.com API key not configured" };
   }
 
@@ -72,8 +75,9 @@ export async function sendSms(params: SendSmsParams): Promise<SendSmsResult> {
 
   const res = await fetch(`${BASE_URL}/message`, {
     method: "POST",
-    headers: getHeaders(),
+    headers: getHeaders(apiKey),
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!res.ok) {

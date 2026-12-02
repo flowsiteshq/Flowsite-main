@@ -150,6 +150,8 @@ export async function createVoicePhoneLead(input: VoiceLeadCreateInput) {
       .where(eq(wizardSubmissions.id, leadId));
   }
 
+  const { notifyStaffOfNewLead } = await import("./leadSmsNotifications");
+  await notifyStaffOfNewLead({ id: leadId, businessName: input.businessName, contactName: input.contactName, phone: normalizedPhone, email: input.email, primaryGoal: input.primaryGoal, createdAt: new Date() }).catch(() => console.warn(`[Lead SMS] Lead ${leadId}: staff alerts unavailable.`));
   return { leadId, created: true, duplicate: false };
 }
 

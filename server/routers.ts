@@ -651,11 +651,8 @@ export const appRouter = router({
       )
       .mutation(async ({ input, ctx }) => {
         await requireAdminAccess(ctx);
-        const { getDb } = await import("./db");
-        const db = await getDb();
-        if (!db) throw new Error("Database not available");
-        const { wizardSubmissions } = await import("../drizzle/schema");
-        const [result] = await db.insert(wizardSubmissions).values({
+        const { createWizardSubmission } = await import("./db");
+        const result = await createWizardSubmission({
           businessName: input.businessName,
           businessType: input.businessType,
           email: input.email,
@@ -668,10 +665,9 @@ export const appRouter = router({
           timeline: input.timeline,
           nicheTag: input.nicheTag ?? undefined,
           status: "new",
-          createdAt: new Date(),
           statusUpdatedAt: new Date(),
         });
-        return { success: true, id: (result as { insertId: number }).insertId };
+        return { success: true, id: result.id };
       }),
 
     // ─── Lead Notes ─────────────────────────────────────────────────────────
