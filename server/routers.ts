@@ -1,4 +1,5 @@
 import { COOKIE_NAME } from "@shared/const";
+import { freeWebsiteInquirySchema, noWebsiteYet } from "@shared/freeWebsiteInquiry";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
@@ -1830,19 +1831,7 @@ export const appRouter = router({
   }),
   leads: router({
     captureCampaignInquiry: publicProcedure
-      .input(z.object({
-        contactName: z.string().trim().min(2).max(255),
-        businessName: z.string().trim().min(2).max(255),
-        email: z.string().trim().email().max(320),
-        phone: z.string().trim().min(7).max(50).refine(value => value.replace(/\D/g, "").length >= 7, "Enter a valid phone number"),
-        industry: z.string().trim().min(2).max(100),
-        website: z.string().trim().max(500).default(""),
-        interests: z.array(z.enum(["Website design", "Lead generation", "AI automation", "Custom software", "AI video production"])).min(1).max(5),
-        campaignSource: z.string().trim().max(100).default(""),
-        campaignName: z.string().trim().max(150).default(""),
-        campaignMedium: z.string().trim().max(100).default(""),
-        campaignContent: z.string().trim().max(150).default(""),
-      }))
+      .input(freeWebsiteInquirySchema)
       .mutation(async ({ input }) => {
         const { createWizardSubmission } = await import("./db");
         const social = /^(facebook|fb|meta|instagram|ig)$/i.test(input.campaignSource);
@@ -1852,7 +1841,7 @@ export const appRouter = router({
           businessType: input.industry,
           email: input.email.toLowerCase(),
           phone: input.phone,
-          website: input.website || undefined,
+          website: input.website === noWebsiteYet ? undefined : input.website,
           colorScheme: "not_specified",
           primaryGoal: input.interests.join(", "),
           timeline: "flexible",
@@ -1861,6 +1850,7 @@ export const appRouter = router({
           additionalNotes: [
             "Free Website Offer landing page ($49/month hosting and maintenance).",
             `Interested in: ${input.interests.join(", ")}`,
+            `Current website: ${input.website}`,
             input.campaignSource && `Campaign source: ${input.campaignSource}`,
             input.campaignMedium && `Campaign medium: ${input.campaignMedium}`,
             input.campaignName && `Campaign: ${input.campaignName}`,
