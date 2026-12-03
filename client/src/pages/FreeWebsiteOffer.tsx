@@ -12,22 +12,13 @@ import {
 import { trpc } from "@/lib/trpc";
 import { useSEO } from "@/hooks/useSEO";
 
-const services = [
-  "Website design",
-  "Lead generation",
-  "AI automation",
-  "Custom software",
-  "AI video production",
-] as const;
-const industries = [
-  "Martial arts & fitness",
-  "Beauty & wellness",
-  "Home services",
-  "Restaurants & cafés",
-  "Professional services",
-  "Retail & e-commerce",
-  "Other",
-];
+import {
+  freeWebsiteInquirySchema,
+  noWebsiteYet,
+  offerIndustries as industries,
+  offerServices as services,
+} from "@shared/freeWebsiteInquiry";
+
 const work = [
   {
     name: "MyDojo Martial Arts",
@@ -63,8 +54,12 @@ export default function FreeWebsiteOffer() {
     industry: "",
     website: "",
   });
-  const [interests, setInterests] = useState<Array<(typeof services)[number]>>([services[0]]);
+  const [interests, setInterests] = useState<Array<(typeof services)[number]>>(
+    []
+  );
   const [submitted, setSubmitted] = useState(false);
+  const [websiteStatus, setWebsiteStatus] = useState("");
+  const [formError, setFormError] = useState("");
   const capture = trpc.leads.captureCampaignInquiry.useMutation({
     onSuccess: () => {
       setSubmitted(true);
@@ -87,14 +82,28 @@ export default function FreeWebsiteOffer() {
     event.preventDefault();
     if (capture.isPending || submitted) return;
     const params = new URLSearchParams(window.location.search);
-    capture.mutate({
+    const result = freeWebsiteInquirySchema.safeParse({
       ...form,
+      website:
+        websiteStatus === "none"
+          ? noWebsiteYet
+          : websiteStatus === "existing"
+            ? form.website
+            : "",
       interests,
       campaignSource: (params.get("utm_source") || "").slice(0, 100),
       campaignName: (params.get("utm_campaign") || "").slice(0, 150),
       campaignMedium: (params.get("utm_medium") || "").slice(0, 100),
       campaignContent: (params.get("utm_content") || "").slice(0, 150),
     });
+    if (!result.success) {
+      setFormError(
+        result.error.issues[0]?.message || "Complete all required fields."
+      );
+      return;
+    }
+    setFormError("");
+    capture.mutate(result.data);
   };
   const update = (key: keyof typeof form, value: string) =>
     setForm(previous => ({ ...previous, [key]: value }));
@@ -198,7 +207,8 @@ export default function FreeWebsiteOffer() {
                     Get your free website
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Tell us a little about your business to get started.
+                    Tell us a little about your business to get started. All
+                    fields are required.
                   </p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -270,22 +280,38 @@ export default function FreeWebsiteOffer() {
                     </select>
                   </label>
                   <label className="text-sm font-semibold">
-                    Current website{" "}
-                    <span className="font-normal text-slate-500">
-                      (optional)
-                    </span>
-                    <input
-                      maxLength={500}
+                    Current website
+                    <select
+                      required
                       className={inputClass}
-                      value={form.website}
-                      onChange={e => update("website", e.target.value)}
-                      placeholder="yourbusiness.com"
-                    />
+                      value={websiteStatus}
+                      onChange={e => {
+                        setWebsiteStatus(e.target.value);
+                        update("website", "");
+                      }}
+                    >
+                      <option value="">Select an option</option>
+                      <option value="existing">I have a website</option>
+                      <option value="none">No website yet</option>
+                    </select>
                   </label>
+                  {websiteStatus === "existing" && (
+                    <label className="text-sm font-semibold sm:col-span-2">
+                      Website address
+                      <input
+                        required
+                        maxLength={500}
+                        className={inputClass}
+                        value={form.website}
+                        onChange={e => update("website", e.target.value)}
+                        placeholder="yourbusiness.com"
+                      />
+                    </label>
+                  )}
                 </div>
                 <fieldset>
                   <legend className="text-sm font-semibold">
-                    What are you interested in?
+                    What are you interested in? (Select at least one)
                   </legend>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {services.map(service => (
@@ -310,6 +336,11 @@ export default function FreeWebsiteOffer() {
                     ))}
                   </div>
                 </fieldset>
+                {formError && (
+                  <p role="alert" className="text-sm text-red-700">
+                    {formError}
+                  </p>
+                )}
                 {capture.error && (
                   <p role="alert" className="text-sm text-red-700">
                     We couldn't save your inquiry. Please check your information
@@ -317,7 +348,7 @@ export default function FreeWebsiteOffer() {
                   </p>
                 )}
                 <button
-                  disabled={capture.isPending || interests.length === 0}
+                  disabled={capture.isPending}
                   className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3.5 text-base font-bold text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                   {capture.isPending ? "Submitting…" : "Get My Free Website"}

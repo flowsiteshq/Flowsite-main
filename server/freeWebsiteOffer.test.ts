@@ -24,3 +24,20 @@ describe("standalone free website ad funnel", () => {
     expect(router).toContain('return { success: true }');
   });
 });
+
+import { freeWebsiteInquirySchema, noWebsiteYet } from "../shared/freeWebsiteInquiry";
+
+describe("free website offer required fields", () => {
+  const valid = { contactName: "Example Owner", businessName: "Example Business", email: "owner@example.com", phone: "(555) 555-0100", industry: "Other", website: "example.com", interests: ["Website design"] };
+  it("accepts complete inquiries with a website or an explicit no-website answer", () => {
+    expect(freeWebsiteInquirySchema.safeParse(valid).success).toBe(true);
+    expect(freeWebsiteInquirySchema.safeParse({ ...valid, website: noWebsiteYet }).success).toBe(true);
+  });
+  it.each(Object.keys(valid))("rejects an omitted required field: %s", key => {
+    const incomplete = { ...valid, [key]: undefined };
+    expect(freeWebsiteInquirySchema.safeParse(incomplete).success).toBe(false);
+  });
+  it.each([{ contactName: "  " }, { businessName: "  " }, { email: "bad" }, { phone: "123abc4567" }, { industry: "" }, { website: "" }, { website: "not a website" }, { interests: [] }])("rejects an invalid required field: %j", change => {
+    expect(freeWebsiteInquirySchema.safeParse({ ...valid, ...change }).success).toBe(false);
+  });
+});
