@@ -68,6 +68,11 @@ export const wizardSubmissions = mysqlTable("wizard_submissions", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+export const metaLeadReceipts = mysqlTable("meta_lead_receipts", {
+  metaLeadId: varchar("metaLeadId", { length: 64 }).primaryKey(),
+  leadId: int("leadId"),
+});
+
 export type WizardSubmission = typeof wizardSubmissions.$inferSelect;
 export type InsertWizardSubmission = typeof wizardSubmissions.$inferInsert;
 
