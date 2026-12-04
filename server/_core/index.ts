@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { registerMetaLeadRoutes } from "../metaLeadIntegration";
 import express from "express";
 import cookieParser from "cookie-parser";
 import { createServer } from "http";
@@ -60,6 +61,8 @@ async function startServer() {
   // 800.com inbound SMS webhook — register BEFORE express.json() so body is available
   app.post("/api/800com/webhook", eightHundredWebhookHandler);
   app.get("/api/800com/webhook", eightHundredWebhookVerify);
+
+  registerMetaLeadRoutes(app);
 
   // Parse cookies so req.cookies is populated for all routes
   app.use(cookieParser());
