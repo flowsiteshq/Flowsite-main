@@ -769,6 +769,10 @@ export const appRouter = router({
   }),
 
   scheduling: router({
+    consultationLead: publicProcedure.input(z.object({ token: z.string().max(2048) })).mutation(async ({ input }) => {
+      const { resolveConsultationLead } = await import("./metaLeadIntegration");
+      return resolveConsultationLead(input.token);
+    }),
     // ─── Public: Get available time slots for a given date ───────────────────
     getAvailableSlots: publicProcedure
       .input(z.object({ date: z.string() })) // "YYYY-MM-DD"
@@ -845,6 +849,7 @@ export const appRouter = router({
     createBooking: publicProcedure
       .input(
         z.object({
+          leadToken: z.string().max(2048).optional(),
           guestName: z.string().min(1),
           guestEmail: z.string().email(),
           guestPhone: z.string().optional(),
@@ -905,7 +910,13 @@ export const appRouter = router({
         const crypto = await import("crypto");
         const code = crypto.randomBytes(4).toString("hex").toUpperCase();
 
-        const { answers, ...bookingData } = input;
+        const { answers, leadToken, ...bookingData } = input;
+        if (leadToken) {
+          const { resolveConsultationLead } = await import("./metaLeadIntegration");
+          const lead = await resolveConsultationLead(leadToken);
+          if (!lead || lead.guestEmail !== input.guestEmail) throw new Error("Your consultation link has expired. Please reopen your email or enter your details.");
+          bookingData.notes = [bookingData.notes, `FlowSites CRM lead #${lead.leadId}`].filter(Boolean).join("\n");
+        }
         const id = await createBooking({
           ...bookingData,
           confirmationCode: code,

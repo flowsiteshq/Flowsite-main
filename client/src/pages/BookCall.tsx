@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { useSEO } from "@/hooks/useSEO";
 import { Button } from "@/components/ui/button";
@@ -135,6 +135,28 @@ export default function BookCall() {
     };
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [leadToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("leadToken") || "");
+  const [verifiedLead, setVerifiedLead] = useState(false);
+  const [leadLoading, setLeadLoading] = useState(!!leadToken);
+  const restoreLead = trpc.scheduling.consultationLead.useMutation({
+    onSuccess: lead => {
+      if (lead) {
+        setForm(previous => ({ ...previous, guestName: lead.guestName, guestEmail: lead.guestEmail, guestPhone: lead.guestPhone, businessName: lead.businessName }));
+        setVerifiedLead(true);
+      }
+      setLeadLoading(false);
+    },
+    onError: () => setLeadLoading(false),
+  });
+  useEffect(() => {
+    if (leadToken) {
+      restoreLead.mutate({ token: leadToken });
+      const url = new URL(window.location.href);
+      url.hash = "";
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  }, [leadToken]);
+
 
   const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
   const [questionnaireError, setQuestionnaireError] = useState<string | null>(
@@ -236,7 +258,7 @@ export default function BookCall() {
 
   const handleSlotClick = (slot: { startTime: string; endTime: string }) => {
     setSelectedSlot(slot);
-    setStep("form");
+    setStep(verifiedLead ? "review" : "form");
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -282,6 +304,7 @@ export default function BookCall() {
     }));
     createBooking.mutate({
       ...form,
+      leadToken: verifiedLead ? leadToken : undefined,
       bookingDate: selectedDate,
       startTime: selectedSlot.startTime,
       endTime: selectedSlot.endTime,
@@ -677,6 +700,7 @@ export default function BookCall() {
                               <button
                                 key={slot.startTime}
                                 onClick={() => handleSlotClick(slot)}
+                                disabled={leadLoading}
                                 className="group relative px-3 py-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50 transition-all duration-150 text-center"
                               >
                                 <span className="text-slate-900 text-sm font-medium group-hover:text-blue-700 transition-colors">
@@ -1035,7 +1059,7 @@ export default function BookCall() {
                       <button
                         onClick={() =>
                           setStep(
-                            activeQuestions.length > 0
+                            verifiedLead ? "slots" : activeQuestions.length > 0
                               ? "questionnaire"
                               : "form"
                           )

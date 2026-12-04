@@ -80,3 +80,8 @@ CREATE TABLE IF NOT EXISTS portal_lead_events (
   eventId VARCHAR(120) NOT NULL,
   UNIQUE KEY portal_lead_event_project_id (projectId, eventId)
 );
+
+CREATE TABLE IF NOT EXISTS meta_lead_receipts (
+  metaLeadId VARCHAR(64) NOT NULL PRIMARY KEY,
+  leadId INT NULL
+);
