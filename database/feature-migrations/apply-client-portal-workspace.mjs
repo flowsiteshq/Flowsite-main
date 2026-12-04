@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import mysql from "mysql2/promise";
 
 const expected = {
+  meta_lead_receipts: { columns: ["metaLeadId", "leadId"], unique: ["metaLeadId"] },
   portal_lead_events: {
     columns: ["id", "projectId", "eventId"],
     unique: ["id", "projectId,eventId"],
