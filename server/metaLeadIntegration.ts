@@ -10,7 +10,7 @@ import { sendEmail } from "./email";
 import { z } from "zod";
 
 const pageId = "1256262310910528";
-const formId = "1633939501840798";
+const formIds = new Set(["1633939501840798", "1146585104933736"]);
 const tokenSecret = () => {
   if (!process.env.JWT_SECRET) throw new Error("Booking link signing is unavailable");
   return new TextEncoder().encode(process.env.JWT_SECRET);
@@ -44,7 +44,7 @@ async function importLead(id: string) {
   const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Meta lead retrieval failed");
   const lead = graphLead.parse(await response.json());
-  if (lead.id !== id || lead.form_id !== formId) throw new Error("Unexpected lead identity");
+  if (lead.id !== id || !formIds.has(lead.form_id)) throw new Error("Unexpected lead identity");
   const fields = Object.fromEntries(lead.field_data.map(f => [f.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/_$/, ""), f.values.join(", ").trim()]));
   const find = (prefix: string) => Object.entries(fields).find(([key]) => key.startsWith(prefix))?.[1] || "";
   const data = z.object({ contactName: z.string().min(1).max(255), businessName: z.string().min(1).max(255), email: z.string().email().max(320), phone: z.string().min(1).max(50) }).parse({ contactName: fields.full_name, businessName: fields.company_name, email: fields.email?.toLowerCase(), phone: fields.phone_number || fields.phone });
@@ -101,7 +101,7 @@ export function registerMetaLeadRoutes(app: Express) {
         if (entry.id !== pageId || !Array.isArray(entry.changes)) continue;
         for (const change of entry.changes) {
           const value = change.value;
-          if (change.field === "leadgen" && value?.form_id === formId && typeof value.leadgen_id === "string" && /^\d+$/.test(value.leadgen_id)) await importLead(value.leadgen_id);
+          if (change.field === "leadgen" && formIds.has(value?.form_id) && typeof value.leadgen_id === "string" && /^\d+$/.test(value.leadgen_id)) await importLead(value.leadgen_id);
         }
       }
       return res.sendStatus(200);
