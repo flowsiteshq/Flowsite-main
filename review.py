@@ -5,12 +5,13 @@ from PIL import Image,ImageDraw,ImageFont
 from scene_one import FONT
 LOCK=threading.Lock()
 SHOTS=[
+ ('Reshoot: card reader','gas-new-pumpcard.mp4'),('Reshoot: console','gas-new-console.mp4'),('Reshoot: Michael orders','gas-new-michael-order.mp4'),('Reshoot: cashier replies','gas-new-cashier.mp4'),('Reshoot: Michael replies','gas-new-michael-reply.mp4'),('Reshoot: fuel pump','gas-new-fuel.mp4'),('Reshoot: driver','gas-new-driver.mp4'),
  ('Reshoot: cashier native dialogue','gas-v2-cashier-dialogue.mp4'),
  ('Bedroom: awake','scene1-v2-first.mp4'),('Bedroom: reaction','scene1-v2-reaction.mp4'),
  ('Gas: card reader','gas-video-pump-card.mp4'),('Gas: center console','gas-video-console.mp4'),('Gas: cashier','gas-video-cashier.mp4'),('Gas: fuel pump','gas-video-pump-gas.mp4'),
  ('Shop: unlocking','shop-video-open.mp4'),('Shop: waiting','shop-video-wait.mp4'),('Shop: competition','shop-video-competitor.mp4'),('Shop: phone call','shop-video-phone.mp4'),('Shop: reaction','shop-video-reaction.mp4'),('Anniversary: wide','ann-video-wide.mp4'),('Anniversary: wife','ann-video-wife.mp4'),('Anniversary: Michael','ann-video-man.mp4'),('Anniversary: doorway motion','ann-motion-door.mp4'),('Anniversary: alone motion','ann-motion-alone.mp4')]
 def sheet(data,index):
-    data=Path(data);label,name=SHOTS[index];source=data/name;target=data/(f'qa-v2-{index}.jpg')
+    data=Path(data);label,name=SHOTS[index];source=data/name;target=data/(f'qa-v3-{index}.jpg')
     if not source.is_file():raise FileNotFoundError(name)
     if target.exists() and target.stat().st_mtime>=source.stat().st_mtime:return target
     with LOCK:
@@ -18,10 +19,11 @@ def sheet(data,index):
         # 10 evenly sampled frames at half-second intervals; a visual check, not a guarantee.
         work=data/'qa-work';work.mkdir(exist_ok=True)
         for p in work.glob('frame-*.jpg'):p.unlink()
-        subprocess.run(['ffmpeg','-nostdin','-y','-hide_banner','-loglevel','error','-i',str(source),'-vf','fps=2,scale=200:356:force_original_aspect_ratio=decrease,pad=200:356:(ow-iw)/2:(oh-ih)/2','-frames:v','10',str(work/'frame-%02d.jpg')],check=True,timeout=60)
+        duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(source)]).decode().strip());fps=10/duration
+        subprocess.run(['ffmpeg','-nostdin','-y','-hide_banner','-loglevel','error','-i',str(source),'-vf',f'fps={fps},scale=200:356:force_original_aspect_ratio=decrease,pad=200:356:(ow-iw)/2:(oh-ih)/2','-frames:v','10',str(work/'frame-%02d.jpg')],check=True,timeout=60)
         frames=sorted(work.glob('frame-*.jpg'));canvas=Image.new('RGB',(1060,790),'#10151e');d=ImageDraw.Draw(canvas)
         for i,p in enumerate(frames):
             x=10+(i%5)*210;y=8+(i//5)*390
-            canvas.paste(Image.open(p),(x,y));d.text((x+5,y+360),f'{i*.5:.1f}s',font=ImageFont.truetype(FONT,17),fill='white')
+            canvas.paste(Image.open(p),(x,y));d.text((x+5,y+360),f'{i/fps:.1f}s',font=ImageFont.truetype(FONT,17),fill='white')
         canvas.save(target,quality=88)
         return target
