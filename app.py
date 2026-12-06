@@ -11,6 +11,8 @@ import scene_four
 import motion_cut
 import gas_rebuild
 import shop_rebuild
+from PIL import Image,ImageOps
+import io
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -139,6 +141,28 @@ def motion_cut_status():
 def gas_reshoot():
     p=DATA/'gas-v2-cashier-dialogue.mp4'; status=DATA/'gas-v2-status.txt'
     return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing gas station reshoot',url='/media/'+p.name if p.is_file() else None,full='/media/next-year-gas-reshoot-reviewed.mp4' if (DATA/'next-year-gas-reshoot-reviewed.mp4').is_file() else None,combined='/media/next-year-active-cut-reviewed.mp4' if (DATA/'next-year-active-cut-reviewed.mp4').is_file() else None)
+@app.post('/api/shop-references')
+def shop_references():
+    # Private authenticated upload, restricted to the four new shot reference names.
+    required={'open','counter','competition','phone'}
+    if not (DATA/'next-year-active-cut-reviewed.mp4').exists():return jsonify(error='Approve the prior scene first'),409
+    uploaded={}
+    try:
+        for f in request.files.getlist('reference'):
+            name=Path(f.filename).stem
+            if name not in required or name in uploaded:return jsonify(error='Select all four named references'),400
+            raw=f.read(1600000)
+            with Image.open(io.BytesIO(raw)) as pic:
+                if pic.width*pic.height>5000000:return jsonify(error='Reference dimensions too large'),400
+                uploaded[name]=ImageOps.fit(pic.convert('RGB'),(720,1280))
+    except Exception:return jsonify(error='Invalid image'),400
+    if set(uploaded)!=required:return jsonify(error='Select all four named references'),400
+    with LOCK:
+        if (DATA/'shop-new-reply.task').exists() or any((DATA/f'shop-new-ref-{n}.jpg').exists() for n in required):return jsonify(error='References already accepted; no duplicate render will be started'),409
+        for name,img in uploaded.items():
+            img.save(DATA/f'shop-new-ref-{name}.jpg',quality=92)
+        threading.Thread(target=shop_rebuild.produce,args=(api,DATA),daemon=True).start()
+    return jsonify(message='Four new references accepted. Rendering Scene 03.')
 @app.get('/api/shop-reshoot')
 def shop_reshoot():
     scene=DATA/'next-year-shop-reshoot.mp4';combined=DATA/'next-year-active-through-shop.mp4';status=DATA/'shop-new-status.txt'
@@ -265,7 +289,7 @@ def startup():
     # Active production reset: preserve opening and archived media, do not resume superseded scenes.
     if os.getenv('GAS_NEW_PUMPCARD_01'):threading.Thread(target=gas_rebuild.rebuild,args=(api,DATA),daemon=True).start()
     else:threading.Thread(target=gas_rebuild.pilot,args=(api,DATA),daemon=True).start()
-    if os.getenv('SHOP_NEW_COUNTER_01') and (DATA/'next-year-active-cut-reviewed.mp4').exists():threading.Thread(target=shop_rebuild.produce,args=(api,DATA),daemon=True).start()
+    if all((DATA/f'shop-new-ref-{n}.jpg').exists() for n in ('open','counter','competition','phone')) and (DATA/'next-year-active-cut-reviewed.mp4').exists():threading.Thread(target=shop_rebuild.produce,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
