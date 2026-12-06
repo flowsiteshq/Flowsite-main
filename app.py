@@ -462,7 +462,8 @@ def startup():
     if (DATA/'hope-status.txt').exists() and 'not have enough credits' in (DATA/'hope-status.txt').read_text().lower():
         threading.Thread(target=hope_rebuild.preview,args=(DATA,),daemon=True).start()
     elif all((DATA/f'hope-ref-{n}.jpg').exists() for n in hope_rebuild.REFS) and not (DATA/'next-year-hope.mp4').exists():threading.Thread(target=hope_rebuild.shots,args=(api,DATA),daemon=True).start()
-    if all((DATA/f'comeback-ref-{n}.jpg').exists() for n in comeback_rebuild.REFS) and not (DATA/'next-year-comeback.mp4').exists():threading.Thread(target=comeback_rebuild.shots,args=(api,DATA),daemon=True).start()
+    if (DATA/'next-year-comeback.mp4').exists() and (DATA/'next-year-active-eight-scenes.mp4').exists() and not (DATA/'comeback-reviewed.flag').exists():threading.Thread(target=comeback_rebuild.post_review,args=(DATA,),daemon=True).start()
+    elif all((DATA/f'comeback-ref-{n}.jpg').exists() for n in comeback_rebuild.REFS) and not (DATA/'next-year-comeback.mp4').exists():threading.Thread(target=comeback_rebuild.shots,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)

@@ -53,9 +53,9 @@ def ui_frame(mode,t,data):
         rr(46,202,628,84,25,'#222b36');tx(76,244,'●  ●  ●',20,'#c5ced8',False,'lm')
         tx(360,244,'MICHAEL’S HARDWARE',22,'#ffffff',True,'mm')
         # User's original hardware-store artwork as a website hero photograph.
-        src=data/'shop-new-ref-open.jpg'
+        src=data/'comeback-ref-crowd.jpg'
         if src.exists():
-            hero=ImageOps.fit(Image.open(src).convert('RGB'),(570,408),centering=(.5,.40));im.paste(hero,(75,323))
+            hero=ImageOps.fit(Image.open(src).convert('RGB'),(570,408),centering=(.5,.16));im.paste(hero,(75,323))
         else:rr(75,323,570,408,18,'#26394a')
         tx(76,754,'MICHAEL’S HARDWARE',28,'#17212b',True)
         tx(76,804,'Tools, supplies and local service.',23,'#576577')
@@ -134,4 +134,34 @@ def assemble(data,options=None):
             subprocess.run(['ffmpeg','-nostdin','-y','-hide_banner','-loglevel','error','-i',str(first),'-i',str(final),'-filter_complex',filters,'-map','[v]','-map','[a]','-c:v','libx264','-crf','25','-maxrate','1500k','-bufsize','3000k','-preset','veryfast','-threads','2','-c:a','aac','-b:a','192k','-t',str(expected+.2),'-movflags','+faststart',str(tmp)],check=True,timeout=360)
             if abs(length(tmp)-expected)>1:raise RuntimeError('Combined duration verification failed')
             tmp.replace(combined);verify_audio(combined);update(data,'Scene 08 ready for review')
+        except Exception as e:update(data,'Incomplete: '+(str(e) if isinstance(e,RuntimeError) else type(e).__name__))
+
+def post_review(data):
+    """Correct the unapproved website insert; validate new files before replacing this scene's draft exports."""
+    import tempfile
+    data=Path(data);flag=data/'comeback-reviewed.flag'
+    with MUTEX:
+        if flag.exists():return
+        scene=data/'next-year-comeback.mp4';master=data/'next-year-active-eight-scenes.mp4';previous=data/'next-year-active-seven-scenes.mp4'
+        if not scene.exists() or not master.exists():return
+        try:
+            update(data,'Correcting website photo framing')
+            site=ui_clip(data,'site')
+            with tempfile.TemporaryDirectory(prefix='comeback-review-') as td:
+                td=Path(td);fixed=td/'scene.mp4';combined=td/'master.mp4'
+                dur=length(scene)
+                filt='[0:v]trim=start=0:end=4.02,setpts=PTS-STARTPTS[v0];[1:v]fps=24,setsar=1,setpts=PTS-STARTPTS[v1];[0:v]trim=start=8.02,setpts=PTS-STARTPTS[v2];[v0][v1][v2]concat=n=3:v=1:a=0[v]'
+                run(['-i',scene,'-i',site,'-filter_complex',filt,'-map','[v]','-map','0:a','-c:v','libx264','-crf','20','-preset','veryfast','-threads','2','-c:a','copy','-t',dur,'-movflags','+faststart',fixed])
+                if abs(length(fixed)-dur)>0.15:raise RuntimeError('Corrected scene duration mismatch')
+                verify_audio(fixed)
+                update(data,'Rebuilding the corrected eight-scene review master')
+                expected=length(previous)+length(fixed)
+                filt='[0:v]fps=24,setsar=1,setpts=PTS-STARTPTS[v0];[0:a]aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a0];[1:v]fps=24,setsar=1,setpts=PTS-STARTPTS[v1];[1:a]aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]'
+                subprocess.run(['ffmpeg','-nostdin','-y','-hide_banner','-loglevel','error','-i',str(previous),'-i',str(fixed),'-filter_complex',filt,'-map','[v]','-map','[a]','-c:v','libx264','-crf','25','-maxrate','1500k','-bufsize','3000k','-preset','veryfast','-threads','2','-c:a','aac','-b:a','192k','-t',str(expected+.2),'-movflags','+faststart',str(combined)],check=True,timeout=360)
+                if abs(length(combined)-expected)>1:raise RuntimeError('Master duration mismatch')
+                verify_audio(combined)
+                if fixed.stat().st_size+combined.stat().st_size > scene.stat().st_size+master.stat().st_size+shutil.disk_usage(data).free-2*1024*1024:raise RuntimeError('Not enough space for corrected draft')
+                # Both new exports already verified in ephemeral storage; only replace this unapproved scene's draft outputs.
+                shutil.copyfile(fixed,scene);shutil.copyfile(combined,master)
+            site.unlink(missing_ok=True);flag.write_text('Website hero crop verified');update(data,'Scene 08 ready for review · website framing corrected')
         except Exception as e:update(data,'Incomplete: '+(str(e) if isinstance(e,RuntimeError) else type(e).__name__))
