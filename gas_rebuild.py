@@ -57,9 +57,9 @@ def full_shot(api,data,item):
     img='data:image/jpeg;base64,'+base64.b64encode(prepared.read_bytes()).decode()
     marker=data/f'gas-new-{name}.task'
     if marker.exists() and not json.loads(marker.read_text()).get('id'):
-        old=data/f'gas-new-{name}.previous-rejected'
+        old=data/f'gas-new-{name}.rejected-resolution'
         if not old.exists():marker.replace(old)
-    clip=task(api,data,'gas-new-'+name,'image_to_video',{'model':model,'ratio':'1080:1920','duration':duration,'audio':audio,'promptImage':img,'promptText':prompt,'negativePrompt':'distorted anatomy, frozen mouth when speaking, face swaps, shape morphing, extra fingers or limbs, floating props, flickering, unnatural camera cuts, gibberish text, overlapping speech, subtitles'},'mp4')
+    clip=task(api,data,'gas-new-'+name,'image_to_video',{'model':model,'ratio':'720:1280','duration':duration,'audio':audio,'promptImage':img,'promptText':prompt,'negativePrompt':'distorted anatomy, frozen mouth when speaking, face swaps, shape morphing, extra fingers or limbs, floating props, flickering, unnatural camera cuts, gibberish text, overlapping speech, subtitles'},'mp4')
     if audio:verify_audio(clip)
     return clip
 def prepclip(src,target,seconds,native):
