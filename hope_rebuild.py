@@ -69,7 +69,7 @@ def ui_frame(mode,t):
         tx(119,y+233,'FREE',76,'#ffffff',True)
         tx(119,y+326,'WEBSITE BUILD',42,'#ffffff',True)
         tx(119,y+406,'$0 setup',36,'#f58b35',True)
-        tx(119,y+467,'$49/mo hosting & maintenance',22,'#d5dce4',False)
+        tx(119,y+467,'Hosting and maintenance required.',22,'#d5dce4',False)
         tx(119,y+635,'Get online. Get discovered.',26,'#15202b',True)
         tx(119,y+674,'Book a free consultation today.',22,'#576577')
         button(y+729,'Get my free website',t>3.15)

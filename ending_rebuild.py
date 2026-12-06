@@ -56,8 +56,8 @@ def endcard(t):
     tx(360,518,'Get your business online.',32,'#c9d3de')
     rr(60,595,600,277,24,'#202b38')
     tx(360,651,'$0 WEBSITE BUILD',42,'#f58b35',True)
-    tx(360,719,'$49/mo',48,'#ffffff',True)
-    tx(360,780,'Hosting & maintenance',27,'#d1dae4')
+    tx(360,719,'START TODAY',43,'#ffffff',True)
+    tx(360,780,'Hosting and maintenance required.',23,'#d1dae4')
     rr(60,917,600,91,20,'#f58b35')
     tx(360,962,'BOOK YOUR FREE CONSULTATION',26,'#151b22',True)
     tx(360,1090,'Fictional dramatization. Results vary.',22,'#aab7c4')
@@ -114,6 +114,7 @@ def assemble(data,options=None):
             # Preserve quality: use original individual scene exports, not repeatedly compressed review masters.
             update(data,'Building full-quality final master from nine verified scenes')
             parts=[data/n for n in ['motion-scene-1.mp4','next-year-gas-reshoot-reviewed.mp4','next-year-shop-reshoot-reviewed.mp4','next-year-anniversary-reshoot-reviewed.mp4','next-year-betrayal.mp4','next-year-no-home.mp4','next-year-hope.mp4','next-year-comeback.mp4','next-year-ending.mp4']]
+            parts=[(MASTER_DIR/'price-free'/p.name) if (MASTER_DIR/'price-free'/p.name).exists() else p for p in parts]
             ds=[length(p) for p in parts]
             if any(abs(d-e)>2 for d,e in zip(ds[:8],[23,42,31.2,46,24,26,24,26])) or not 20<=ds[8]<=26:raise RuntimeError('Individual source duration validation failed')
             expected=sum(ds);tmp=MASTER_DIR/'master.part.mp4'

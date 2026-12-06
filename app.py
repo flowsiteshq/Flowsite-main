@@ -17,6 +17,7 @@ import home_rebuild
 import hope_rebuild
 import comeback_rebuild
 import ending_rebuild
+import price_revision
 from PIL import Image,ImageOps
 import io
 app=Flask(__name__)
@@ -388,6 +389,9 @@ def generate():
 def media(name):
     if not name.endswith('.mp4'):return '',404
     if name==ending_rebuild.MASTER_NAME:return send_from_directory(ending_rebuild.MASTER_DIR,name)
+    if name in price_revision.NAMES and (DATA/'next-year-ending.mp4').exists():
+        if (price_revision.DIR/name).exists():return send_from_directory(price_revision.DIR,name)
+        return 'Corrected advertisement is being prepared',503
     return send_from_directory(DATA,name)
 @app.post('/api/assemble')
 def assemble():
@@ -503,7 +507,7 @@ def startup():
     elif all((DATA/f'hope-ref-{n}.jpg').exists() for n in hope_rebuild.REFS) and not (DATA/'next-year-hope.mp4').exists():threading.Thread(target=hope_rebuild.shots,args=(api,DATA),daemon=True).start()
     if (DATA/'next-year-comeback.mp4').exists() and (DATA/'next-year-active-eight-scenes.mp4').exists() and not (DATA/'comeback-reviewed.flag').exists():threading.Thread(target=comeback_rebuild.post_review,args=(DATA,),daemon=True).start()
     elif all((DATA/f'comeback-ref-{n}.jpg').exists() for n in comeback_rebuild.REFS) and not (DATA/'next-year-comeback.mp4').exists():threading.Thread(target=comeback_rebuild.shots,args=(api,DATA),daemon=True).start()
-    if (DATA/'next-year-ending.mp4').exists() and not (ending_rebuild.MASTER_DIR/ending_rebuild.MASTER_NAME).exists():threading.Thread(target=ending_rebuild.assemble,args=(DATA,{}),daemon=True).start()
+    if (DATA/'next-year-ending.mp4').exists() and not (ending_rebuild.MASTER_DIR/ending_rebuild.MASTER_NAME).exists():threading.Thread(target=price_revision.startup,args=(DATA,),daemon=True).start()
     elif all((DATA/f'ending-ref-{n}.jpg').exists() for n in ending_rebuild.REFS) and not (DATA/'next-year-ending.mp4').exists():threading.Thread(target=ending_rebuild.shots,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
