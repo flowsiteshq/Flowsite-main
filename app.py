@@ -165,7 +165,7 @@ def shop_references():
     return jsonify(message='Four new references accepted. Rendering Scene 03.')
 @app.get('/api/shop-reshoot')
 def shop_reshoot():
-    scene=DATA/'next-year-shop-reshoot.mp4';combined=DATA/'next-year-active-through-shop.mp4';status=DATA/'shop-new-status.txt'
+    scene=DATA/'next-year-shop-reshoot-reviewed.mp4';combined=DATA/'next-year-active-through-shop-reviewed.mp4';status=DATA/'shop-new-status.txt'
     return jsonify(status=status.read_text() if status.exists() else 'Preparing shop reshoot',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None)
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')
