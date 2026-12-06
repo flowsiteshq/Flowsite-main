@@ -48,7 +48,7 @@ def effect(path):
 
 def export(data):
     final=data/'next-year-anniversary-reshoot-reviewed.mp4'
-    combined=data/'next-year-active-through-anniversary-reviewed.mp4'
+    combined=data/'next-year-active-four-scenes-verified.mp4'
     listing=data/'ann-new-tmp-list.txt'
     total=sum(s[2] for s in SHOTS)-2
     if not final.exists():
@@ -88,15 +88,22 @@ def export(data):
         tmp.replace(final);verify_audio(final)
         base.unlink(missing_ok=True);click.unlink(missing_ok=True)
     if not combined.exists():
-        first=data/'next-year-active-through-shop-reviewed.mp4'
+        # Rebuild from independently validated scene files, not mis-timestamped prior concatenations.
+        parts=[data/'motion-scene-1.mp4',data/'next-year-gas-reshoot-reviewed.mp4',data/'next-year-shop-reshoot-reviewed.mp4',final]
         tmp=data/'ann-new-combined.part.mp4'
-        # Separate input time bases; stream-copy concat produced an incorrect container duration.
         def length(p):
             return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(p)]).decode().strip())
-        expected=length(first)+length(final)
-        print(f'Anniversary reshoot: expected combined duration {expected:.2f}s',flush=True)
-        filt='[0:v]fps=24,setsar=1,setpts=PTS-STARTPTS[v0];[0:a]aresample=48000,asetpts=PTS-STARTPTS[a0];[1:v]fps=24,setsar=1,setpts=PTS-STARTPTS[v1];[1:a]aresample=48000,asetpts=PTS-STARTPTS[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]'
-        run(['-i',first,'-i',final,'-filter_complex',filt,'-map','[v]','-map','[a]','-c:v','libx264','-crf','20','-preset','veryfast','-threads','2','-c:a','aac','-b:a','192k','-movflags','+faststart',tmp])
+        durations=[length(p) for p in parts]
+        print('Anniversary reshoot: individual durations '+str(durations),flush=True)
+        if any(abs(d-e)>2 for d,e in zip(durations,[23,42,31.2,46])):raise RuntimeError('Unexpected duration in an individual scene; combined master withheld')
+        expected=sum(durations)
+        filters=[]
+        for i in range(4):
+            filters.append(f'[{i}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=24,setpts=PTS-STARTPTS[v{i}]')
+            filters.append(f'[{i}:a]aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a{i}]')
+        filters.append(''.join(f'[v{i}][a{i}]' for i in range(4))+'concat=n=4:v=1:a=1[v][a]')
+        args=['-nostdin','-y','-hide_banner','-loglevel','error',*[arg for p in parts for arg in ('-i',str(p))],'-filter_complex',';'.join(filters),'-map','[v]','-map','[a]','-c:v','libx264','-crf','21','-preset','veryfast','-threads','2','-c:a','aac','-b:a','192k','-t',str(expected+.2),'-movflags','+faststart',str(tmp)]
+        subprocess.run(['ffmpeg',*args],check=True,timeout=360)
         if abs(length(tmp)-expected)>1.0:raise RuntimeError('Combined duration failed verification')
         tmp.replace(combined);verify_audio(combined)
     for p in data.glob('ann-new-tmp-*'):p.unlink(missing_ok=True)
@@ -105,7 +112,11 @@ def produce(api,data):
     data=Path(data);status=data/'ann-new-status.txt'
     def update(s):status.write_text(s);print('Anniversary reshoot: '+s,flush=True)
     try:
-        if (data/'next-year-active-through-anniversary-reviewed.mp4').exists():update('Scene 04 ready for review · visual artifacts corrected');return
+        if (data/'next-year-active-four-scenes-verified.mp4').exists():update('Scene 04 ready for review · visual artifacts corrected');return
+        if (data/'next-year-anniversary-reshoot-reviewed.mp4').exists():
+            (data/'ann-new-combined.part.mp4').unlink(missing_ok=True)
+            update('Rebuilding the active film from verified individual scenes')
+            export(data);update('Scene 04 ready for review · visual artifacts corrected');return
         # Check required inputs before submitting any paid renders.
         for name in {s[1] for s in SHOTS}:reference(data,name)
         for name in ['audio1-score.mp3','ann-room.mp3','ann-door.mp3','next-year-active-through-shop-reviewed.mp4']:
