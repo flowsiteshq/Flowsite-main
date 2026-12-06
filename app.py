@@ -6,6 +6,8 @@ import audio_mix
 import scene_two
 import scene_three
 import review
+import clean_cut
+import scene_four
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -105,6 +107,14 @@ def gas_scene():
 def shop_scene():
     p=DATA/'next-year-empty-business.mp4'; status=DATA/'shop-status.txt'
     return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing empty business scene',url='/media/'+p.name if p.is_file() else None,combined='/media/next-year-first-three-scenes.mp4' if (DATA/'next-year-first-three-scenes.mp4').exists() else None)
+@app.get('/api/quality-cut')
+def quality_cut():
+    p=DATA/'next-year-quality-cut.mp4'; status=DATA/'quality-status.txt'
+    return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing corrections',url='/media/'+p.name if p.is_file() else None)
+@app.get('/api/anniversary')
+def anniversary():
+    p=DATA/'next-year-anniversary.mp4'; status=DATA/'ann-status.txt'
+    return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing anniversary scene',url='/media/'+p.name if p.is_file() else None,combined='/media/next-year-first-four-scenes.mp4' if (DATA/'next-year-first-four-scenes.mp4').exists() else None)
 @app.get('/api/reference')
 def reference():
     p=DATA/'reference.jpg'
@@ -226,6 +236,9 @@ def startup():
     if os.getenv('REVISED_REFERENCE_B64'):threading.Thread(target=produce_revision,daemon=True).start()
     if (DATA/'next-year-opening-sound.mp4').exists():threading.Thread(target=scene_two.produce,args=(api,DATA),daemon=True).start()
     if (DATA/'next-year-first-two-scenes.mp4').exists():threading.Thread(target=scene_three.produce,args=(api,DATA),daemon=True).start()
+    if (DATA/'next-year-first-three-scenes.mp4').exists():
+        threading.Thread(target=clean_cut.produce,args=(DATA,),daemon=True).start()
+        if os.getenv('ANNIVERSARY_REFERENCE_B64'):threading.Thread(target=scene_four.produce,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
