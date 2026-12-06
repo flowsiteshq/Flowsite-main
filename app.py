@@ -170,7 +170,7 @@ def shop_reshoot():
     return jsonify(status=status.read_text() if status.exists() else 'Preparing shop reshoot',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None)
 @app.get('/api/ann-reshoot')
 def ann_reshoot():
-    scene=DATA/'next-year-anniversary-reshoot.mp4';combined=DATA/'next-year-active-through-anniversary.mp4';status=DATA/'ann-new-status.txt'
+    scene=DATA/'next-year-anniversary-reshoot-reviewed.mp4';combined=DATA/'next-year-active-through-anniversary-reviewed.mp4';status=DATA/'ann-new-status.txt'
     return jsonify(status=status.read_text() if status.exists() else 'Preparing anniversary reshoot',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None)
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')

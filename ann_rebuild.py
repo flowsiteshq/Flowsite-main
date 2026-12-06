@@ -47,16 +47,28 @@ def effect(path):
         f.writeframes(buf)
 
 def export(data):
-    final=data/'next-year-anniversary-reshoot.mp4'
-    combined=data/'next-year-active-through-anniversary.mp4'
+    final=data/'next-year-anniversary-reshoot-reviewed.mp4'
+    combined=data/'next-year-active-through-anniversary-reviewed.mp4'
     listing=data/'ann-new-tmp-list.txt'
-    total=sum(s[2] for s in SHOTS)
+    total=sum(s[2] for s in SHOTS)-2
     if not final.exists():
         clips=[]
         elapsed=0
         for name,_,duration,native,_ in SHOTS:
             target=data/f'ann-new-tmp-{name}.mp4'
-            prepclip(data/f'ann-new-{name}.mp4',target,duration,native)
+            source=data/f'ann-new-{name}.mp4'
+            if name=='noodles':
+                # The renderer introduced an unnecessary hand; retain the moving close-up after it exits.
+                duration=2
+                trimmed=data/'ann-new-tmp-noodles-source.mp4'
+                run(['-ss','2','-i',source,'-t','2','-c:v','libx264','-preset','veryfast','-crf','19','-threads','2','-an',trimmed])
+                source=trimmed
+            prepclip(source,target,duration,native)
+            if name in ('reassure','last-year'):
+                # Crop hallucinated lower-third glyphs without altering the native dialogue.
+                cropped=data/f'ann-new-tmp-{name}-crop.mp4'
+                run(['-i',target,'-vf','crop=918:1632:81:0,scale=1080:1920,setsar=1','-c:v','libx264','-preset','veryfast','-crf','20','-threads','2','-c:a','copy',cropped])
+                target.unlink(missing_ok=True);target=cropped
             if name=='alone':
                 # A hard practical blackout, not a freeze or a dissolve. Preserve a dim silhouette.
                 dark=data/'ann-new-tmp-blackout.mp4'
@@ -68,7 +80,7 @@ def export(data):
         run(['-f','concat','-safe','0','-i',listing,'-c','copy',base])
         for p in clips:p.unlink(missing_ok=True)
         click=data/'ann-new-tmp-click.wav';effect(click)
-        door_start=sum(s[2] for s in SHOTS[:8])
+        door_start=sum(s[2] for s in SHOTS[:8])-2
         blackout=total-2
         filt=f'[0:a]aresample=48000[n];[1:a]loudnorm=I=-28:LRA=7:TP=-3,volume=.43,afade=t=in:d=1,atrim=duration={blackout},aresample=48000[m];[2:a]loudnorm=I=-32:LRA=7:TP=-3,volume=.37,atrim=duration={blackout},aresample=48000[r];[3:a]volume=.44,aresample=48000,adelay={door_start*1000}:all=1[d];[4:a]aresample=48000,adelay={blackout*1000}:all=1[c];[n][m][r][d][c]amix=inputs=5:duration=first:normalize=0,alimiter=limit=.92[a]'
         tmp=data/'ann-new-final.part.mp4'
@@ -76,10 +88,16 @@ def export(data):
         tmp.replace(final);verify_audio(final)
         base.unlink(missing_ok=True);click.unlink(missing_ok=True)
     if not combined.exists():
-        listing.write_text("file '"+str(data/'next-year-active-through-shop-reviewed.mp4')+"'\nfile '"+str(final)+"'")
+        first=data/'next-year-active-through-shop-reviewed.mp4'
         tmp=data/'ann-new-combined.part.mp4'
-        # Match the existing H.264/AAC portrait master; stream-copy avoids re-encoding approved scenes.
-        run(['-f','concat','-safe','0','-i',listing,'-c','copy','-movflags','+faststart',tmp])
+        # Separate input time bases; stream-copy concat produced an incorrect container duration.
+        def length(p):
+            return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(p)]).decode().strip())
+        expected=length(first)+length(final)
+        print(f'Anniversary reshoot: expected combined duration {expected:.2f}s',flush=True)
+        filt='[0:v]fps=24,setsar=1,setpts=PTS-STARTPTS[v0];[0:a]aresample=48000,asetpts=PTS-STARTPTS[a0];[1:v]fps=24,setsar=1,setpts=PTS-STARTPTS[v1];[1:a]aresample=48000,asetpts=PTS-STARTPTS[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]'
+        run(['-i',first,'-i',final,'-filter_complex',filt,'-map','[v]','-map','[a]','-c:v','libx264','-crf','20','-preset','veryfast','-threads','2','-c:a','aac','-b:a','192k','-movflags','+faststart',tmp])
+        if abs(length(tmp)-expected)>1.0:raise RuntimeError('Combined duration failed verification')
         tmp.replace(combined);verify_audio(combined)
     for p in data.glob('ann-new-tmp-*'):p.unlink(missing_ok=True)
 
@@ -87,7 +105,7 @@ def produce(api,data):
     data=Path(data);status=data/'ann-new-status.txt'
     def update(s):status.write_text(s);print('Anniversary reshoot: '+s,flush=True)
     try:
-        if (data/'next-year-active-through-anniversary.mp4').exists():update('Scene 04 ready for review');return
+        if (data/'next-year-active-through-anniversary-reviewed.mp4').exists():update('Scene 04 ready for review · visual artifacts corrected');return
         # Check required inputs before submitting any paid renders.
         for name in {s[1] for s in SHOTS}:reference(data,name)
         for name in ['audio1-score.mp3','ann-room.mp3','ann-door.mp3','next-year-active-through-shop-reviewed.mp4']:
@@ -99,5 +117,5 @@ def produce(api,data):
         with ThreadPoolExecutor(max_workers=3) as pool:
             for f in [pool.submit(generate,api,data,s) for s in SHOTS]:f.result()
         update('Assembling dialogue, soundtrack and final power outage')
-        export(data);update('Scene 04 ready for review')
+        export(data);update('Scene 04 ready for review · visual artifacts corrected')
     except Exception as e:update('Incomplete: '+(str(e) if isinstance(e,RuntimeError) else type(e).__name__))
