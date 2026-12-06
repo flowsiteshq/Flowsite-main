@@ -1,6 +1,7 @@
 import os,json,uuid,base64,time,threading,urllib.request,urllib.error,hmac,subprocess
 from pathlib import Path
 from flask import Flask,request,jsonify,send_from_directory,Response
+import scene_one
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -61,6 +62,11 @@ def health():return 'ok'
 def home():return send_from_directory('static','index.html')
 @app.get('/api/jobs')
 def list_jobs():return jsonify(jobs())
+@app.get('/api/sequence')
+def sequence():
+    ready=(DATA/'next-year-opening.mp4').is_file()
+    state=(DATA/'scene1-status.txt').read_text() if (DATA/'scene1-status.txt').exists() else 'Preparing'
+    return jsonify(ready=ready,status=state,url='/media/next-year-opening.mp4' if ready else None)
 @app.get('/api/reference')
 def reference():
     p=DATA/'reference.jpg'
@@ -89,6 +95,37 @@ def assemble():
         return jsonify(url='/media/'+name+'.mp4')
     except Exception:return jsonify(error='Assembly failed'),500
     finally:lst.unlink(missing_ok=True)
+def produce_opening():
+    status=DATA/'scene1-status.txt'
+    def update(value):
+        status.write_text(value);print('Opening sequence: '+value,flush=True)
+    try:
+        if (DATA/'next-year-opening.mp4').exists():update('Ready');return
+        if not (DATA/'opening-test.mp4').exists():update('First shot unavailable');return
+        target=DATA/'scene1-reaction.mp4'
+        path=DATA/'scene1-reaction.json'
+        if not target.exists():
+            update('Generating Michael’s reaction')
+            # Each task ID is persisted before submission; an interrupted request is not retried automatically.
+            if not path.exists():
+                frame=DATA/'scene1-reaction-frame.jpg'
+                scene_one.run(['-sseof','-0.16','-i',DATA/'opening-test.mp4','-frames:v','1','-q:v','3',frame])
+                ref='data:image/jpeg;base64,'+base64.b64encode(frame.read_bytes()).decode()
+                prompt='Continue the original scene with the exact same man, woman and bedroom. The man silently studies his phone, his expression changes from worry to disbelief. He closes his eyes slowly, takes a restrained breath and looks down in defeat. His wife remains asleep. Cinematic 3D dramatic storytelling, tiny realistic movements, cool night lighting, intimate steady camera, no dialogue or new elements.'
+                job={'id':'scene1-reaction','title':'02 · Negative $67','prompt':prompt,'status':'QUEUED','created':time.time()}
+                write(job);work(job,ref)
+            else:
+                for _ in range(180):
+                    if target.exists():break
+                    job=json.loads(path.read_text())
+                    if job['status'] in ['ERROR','FAILED','CANCELED']:break
+                    time.sleep(10)
+            if not target.exists():update('Reaction shot failed or interrupted; review the shot library');return
+        update('Editing banking notifications and sound design')
+        scene_one.assemble(DATA)
+        update('Ready')
+    except Exception as e:
+        update('Render error: '+type(e).__name__)
 def startup():
     try:
         api('organization');print('Runway API authentication verified',flush=True)
@@ -103,6 +140,7 @@ def startup():
         marker.touch()
         try:launch(PROMPT,'data:image/jpeg;base64,'+ref,'01 · Sleepless at 3:17 AM','opening-test')
         except Exception as e:print('Opening test could not start: '+str(e),flush=True)
+    threading.Thread(target=produce_opening,daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
