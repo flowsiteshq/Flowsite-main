@@ -9,6 +9,7 @@ import review
 import clean_cut
 import scene_four
 import motion_cut
+import gas_rebuild
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -120,6 +121,12 @@ def anniversary():
 def motion_cut_status():
     p=DATA/'next-year-motion-first-four.mp4'; first=DATA/'next-year-motion-first-three.mp4'; status=DATA/'motion-status.txt'
     return jsonify(ready=p.is_file() or first.is_file(),status=status.read_text() if status.exists() else 'Preparing motion-first cut',url='/media/'+(p.name if p.is_file() else first.name) if p.is_file() or first.is_file() else None,combined='/media/'+p.name if p.is_file() else None)
+@app.get('/api/gas-reshoot')
+def gas_reshoot():
+    p=DATA/'gas-v2-cashier-dialogue.mp4'; status=DATA/'gas-v2-status.txt'
+    return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing cashier dialogue test',url='/media/'+p.name if p.is_file() else None)
+@app.get('/archive')
+def archive():return send_from_directory('static','archive.html')
 @app.get('/api/reference')
 def reference():
     p=DATA/'reference.jpg'
@@ -237,14 +244,8 @@ def startup():
         marker.touch()
         try:launch(PROMPT,'data:image/jpeg;base64,'+ref,'01 · Sleepless at 3:17 AM','opening-test')
         except Exception as e:print('Opening test could not start: '+str(e),flush=True)
-    threading.Thread(target=produce_opening,daemon=True).start()
-    if os.getenv('REVISED_REFERENCE_B64'):threading.Thread(target=produce_revision,daemon=True).start()
-    if (DATA/'next-year-opening-sound.mp4').exists():threading.Thread(target=scene_two.produce,args=(api,DATA),daemon=True).start()
-    if (DATA/'next-year-first-two-scenes.mp4').exists():threading.Thread(target=scene_three.produce,args=(api,DATA),daemon=True).start()
-    if (DATA/'next-year-first-three-scenes.mp4').exists():
-        threading.Thread(target=clean_cut.produce,args=(DATA,),daemon=True).start()
-        if os.getenv('ANNIVERSARY_REFERENCE_B64'):threading.Thread(target=scene_four.produce,args=(api,DATA),daemon=True).start()
-        if (DATA/'next-year-anniversary.mp4').exists():threading.Thread(target=motion_cut.produce,args=(api,DATA),daemon=True).start()
+    # Active production reset: preserve opening and archived media, do not resume superseded scenes.
+    threading.Thread(target=gas_rebuild.pilot,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
