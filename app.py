@@ -11,6 +11,7 @@ import scene_four
 import motion_cut
 import gas_rebuild
 import shop_rebuild
+import ann_rebuild
 from PIL import Image,ImageOps
 import io
 app=Flask(__name__)
@@ -167,6 +168,10 @@ def shop_references():
 def shop_reshoot():
     scene=DATA/'next-year-shop-reshoot-reviewed.mp4';combined=DATA/'next-year-active-through-shop-reviewed.mp4';status=DATA/'shop-new-status.txt'
     return jsonify(status=status.read_text() if status.exists() else 'Preparing shop reshoot',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None)
+@app.get('/api/ann-reshoot')
+def ann_reshoot():
+    scene=DATA/'next-year-anniversary-reshoot.mp4';combined=DATA/'next-year-active-through-anniversary.mp4';status=DATA/'ann-new-status.txt'
+    return jsonify(status=status.read_text() if status.exists() else 'Preparing anniversary reshoot',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None)
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')
 @app.get('/api/reference')
@@ -290,6 +295,7 @@ def startup():
     if os.getenv('GAS_NEW_PUMPCARD_01'):threading.Thread(target=gas_rebuild.rebuild,args=(api,DATA),daemon=True).start()
     else:threading.Thread(target=gas_rebuild.pilot,args=(api,DATA),daemon=True).start()
     if all((DATA/f'shop-new-ref-{n}.jpg').exists() for n in ('open','counter','competition','phone')) and (DATA/'next-year-active-cut-reviewed.mp4').exists():threading.Thread(target=shop_rebuild.produce,args=(api,DATA),daemon=True).start()
+    if (DATA/'next-year-active-through-shop-reviewed.mp4').exists():threading.Thread(target=ann_rebuild.produce,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
