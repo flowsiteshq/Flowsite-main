@@ -169,7 +169,7 @@ def produce_revision():
             voice,music=audio.result()
         update('Mixing music, internal dialogue and synchronized payment effects')
         revised=DATA/'next-year-opening-revised.mp4'
-        scene_one.assemble(DATA,'scene1-v2-first.mp4','scene1-v2-reaction.mp4',revised.name)
+        if not revised.is_file():scene_one.assemble(DATA,'scene1-v2-first.mp4','scene1-v2-reaction.mp4',revised.name)
         audio_mix.mix(DATA,revised,voice,music,final)
         update('Ready · revised characters, voice, music and effects')
     except Exception as e:

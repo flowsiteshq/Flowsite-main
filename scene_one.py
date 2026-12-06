@@ -73,6 +73,6 @@ def assemble(data,first_input="opening-test.mp4",reaction_input="scene1-reaction
     target=data/'next-year-opening.part.mp4'
     run(['-f','concat','-safe','0','-i',lst,'-i',wav,'-map','0:v','-map','1:a','-shortest','-c:v','copy','-c:a','aac','-b:a','96k','-movflags','+faststart',target])
     target.replace(data/output)
-    for p in data.glob('s1-*'):
-        if p.is_file():p.unlink()
+    for p in [first,reaction,lst,wav,*[data/f's1-bank-{i}.{ext}' for i in range(4) for ext in ('png','mp4')]]:
+        p.unlink(missing_ok=True)
     print('NEXT YEAR opening sequence rendered: '+output,flush=True)

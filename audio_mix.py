@@ -26,16 +26,16 @@ def asset(api,data,name,endpoint,body):
 def stems(api,data):
     lines=['[whispers] Damn.','[exhales] Come on, man.','[quietly] If I could just get five customers tomorrow.']
     def speech(i):
-        return asset(api,data,'s1-voice-'+str(i),'text_to_speech',{'model':'eleven_v3','voice':{'type':'runway-preset','presetId':'Clint'},'promptText':lines[i],'languageCode':'en','stability':0.5})
+        return asset(api,data,'audio1-voice-'+str(i),'text_to_speech',{'model':'eleven_v3','voice':{'type':'runway-preset','presetId':'Clint'},'promptText':lines[i],'languageCode':'en','stability':0.5})
     def music():
-        return asset(api,data,'s1-score','text_to_music',{'model':'eleven_music_v2_5','promptText':'Original cinematic background score for an intimate adult drama. A middle-aged man cannot sleep because bills are draining his bank account. Sparse quiet felt piano notes, sustained low cello and soft ambient tension. Slow, deeply restrained, unresolved minor key, intimate human sadness. No percussion, no heroic theme, no trailer crescendo, no vocals. Leave room for dialogue and realistic phone alerts. Fade out unresolved.','duration':23,'instrumental':True})
+        return asset(api,data,'audio1-score','text_to_music',{'model':'eleven_music_v2_5','promptText':'Original cinematic background score for an intimate adult drama. A middle-aged man cannot sleep because bills are draining his bank account. Sparse quiet felt piano notes, sustained low cello and soft ambient tension. Slow, deeply restrained, unresolved minor key, intimate human sadness. No percussion, no heroic theme, no trailer crescendo, no vocals. Leave room for dialogue and realistic phone alerts. Fade out unresolved.','duration':23,'instrumental':True})
     # Keep concurrent jobs bounded.
     with ThreadPoolExecutor(max_workers=2) as pool:
         m=pool.submit(music);v=[pool.submit(speech,i) for i in range(3)]
         return [f.result() for f in v],m.result()
 def mix(data,video,voices,music,output):
     # Exactly 23s; preserve prior payment-alert track. Dialogue is inner voice,
-    # not synced to mouth movement. Use short captions for silent viewing.
+    # not synced to mouth movement.
     filters=['[0:a]volume=0.85,aresample=48000[sfx]',
              '[1:a]loudnorm=I=-24:LRA=7:TP=-3,volume=0.4,afade=t=in:st=4:d=2,afade=t=out:st=21:d=2,aresample=48000[music]']
     delays=[8500,15100,19050]
