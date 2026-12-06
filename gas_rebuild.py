@@ -50,7 +50,15 @@ def reference(data,name):
     path.write_bytes(base64.b64decode(value));return path
 def full_shot(api,data,item):
     name,ref,duration,audio,model,prompt=item
-    img='data:image/jpeg;base64,'+base64.b64encode(reference(data,ref).read_bytes()).decode()
+    src=reference(data,ref)
+    # Match the successfully validated 720x1280 source dimensions of the pilot.
+    prepared=data/f'gas-new-input-{ref}.jpg'
+    if not prepared.exists():Image.open(src).convert('RGB').resize((720,1280),Image.Resampling.LANCZOS).save(prepared,quality=90)
+    img='data:image/jpeg;base64,'+base64.b64encode(prepared.read_bytes()).decode()
+    marker=data/f'gas-new-{name}.task'
+    if marker.exists() and not json.loads(marker.read_text()).get('id'):
+        old=data/f'gas-new-{name}.previous-rejected'
+        if not old.exists():marker.replace(old)
     clip=task(api,data,'gas-new-'+name,'image_to_video',{'model':model,'ratio':'1080:1920','duration':duration,'audio':audio,'promptImage':img,'promptText':prompt,'negativePrompt':'distorted anatomy, frozen mouth when speaking, face swaps, shape morphing, extra fingers or limbs, floating props, flickering, unnatural camera cuts, gibberish text, overlapping speech, subtitles'},'mp4')
     if audio:verify_audio(clip)
     return clip
@@ -107,8 +115,10 @@ def rebuild(api,data):
         if (data/'next-year-active-cut.mp4').exists():update('Ready for quality review · new gas station and retained opening');return
         update('Generating seven new premium shots')
         # Three simultaneous provider tasks maximum; saved task IDs prevent duplicate generation on restart.
+        # Validate one corrected request first; only proceed when it succeeds.
+        full_shot(api,data,SHOT_PLAN[0])
         with ThreadPoolExecutor(max_workers=3) as pool:
-            futures=[pool.submit(full_shot,api,data,shot) for shot in SHOT_PLAN]
+            futures=[pool.submit(full_shot,api,data,shot) for shot in SHOT_PLAN[1:]]
             for f in futures:f.result()
         update('Assembling native dialogue, accurate prop displays, and audio')
         edit_full(data)

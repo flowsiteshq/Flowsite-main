@@ -25,7 +25,20 @@ def api(path,body=None):
     try:
         with urllib.request.urlopen(req,timeout=60) as res:return json.load(res)
     except urllib.error.HTTPError as e:
-        raise RuntimeError('Runway HTTP '+str(e.code)) from None
+        try:
+            err=json.loads(e.read())
+            # Log only provider error/issue text; never log request payloads or credentials.
+            messages=[]
+            for k in ('error','message'):
+                if isinstance(err.get(k),str):messages.append(err[k][:250])
+            for item in err.get('issues',[])[:5]:
+                if isinstance(item,dict):
+                    messages.append(str(item.get('path',''))[:100]+': '+str(item.get('message',''))[:180])
+            safe=' | '.join(messages).replace(KEY,'[redacted]') if KEY else ' | '.join(messages)
+            if 'data:image' in safe or 'data:audio' in safe:safe='Provider validation error (media detail omitted)'
+            print('Runway HTTP '+str(e.code)+' '+safe,flush=True)
+        except Exception:safe=''
+        raise RuntimeError('Runway HTTP '+str(e.code)+((' · '+safe) if safe else '')) from None
 def write(job):
     p=DATA/(job['id']+'.json'); tmp=p.with_suffix('.tmp');tmp.write_text(json.dumps(job));tmp.replace(p)
 def jobs():
