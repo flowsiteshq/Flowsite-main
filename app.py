@@ -282,10 +282,16 @@ def hope_assemble():
     except Exception:return jsonify(error='Invalid edit options'),400
     threading.Thread(target=hope_rebuild.assemble,args=(DATA,opts),daemon=True).start()
     return jsonify(message='Assembling Scene 07')
+@app.post('/api/hope-resume')
+def hope_resume():
+    status=DATA/'hope-status.txt'
+    if not status.exists() or 'not have enough credits' not in status.read_text().lower():return jsonify(error='No credit-rejected render to resume'),409
+    threading.Thread(target=hope_rebuild.resume,args=(api,DATA),daemon=True).start()
+    return jsonify(message='Resuming the credit-rejected dialogue shots')
 @app.get('/api/hope-reshoot')
 def hope_reshoot():
-    scene=DATA/'next-year-hope.mp4';combined=DATA/'next-year-active-seven-scenes.mp4';status=DATA/'hope-status.txt'
-    return jsonify(status=status.read_text() if status.exists() else 'Awaiting reference artwork',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None,shots_ready=all((DATA/f'hope-new-{s[0]}.mp4').exists() for s in hope_rebuild.SHOTS))
+    scene=DATA/'next-year-hope.mp4';combined=DATA/'next-year-active-seven-scenes.mp4';status=DATA/'hope-status.txt';preview=DATA/'next-year-hope-preview.mp4'
+    return jsonify(status=status.read_text() if status.exists() else 'Awaiting reference artwork',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None,shots_ready=all((DATA/f'hope-new-{s[0]}.mp4').exists() for s in hope_rebuild.SHOTS),preview='/media/'+preview.name if preview.exists() else None)
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')
 @app.get('/api/reference')
@@ -415,7 +421,9 @@ def startup():
         threading.Thread(target=betray_rebuild.assemble,args=(DATA,{}),daemon=True).start()
     elif all((DATA/f'betray-ref-{n}.jpg').exists() for n in betray_rebuild.REFS) and not (DATA/'next-year-betrayal.mp4').exists():threading.Thread(target=betray_rebuild.shots,args=(api,DATA),daemon=True).start()
     if all((DATA/f'home-ref-{n}.jpg').exists() for n in home_rebuild.REFS) and not (DATA/'next-year-no-home.mp4').exists():threading.Thread(target=home_rebuild.shots,args=(api,DATA),daemon=True).start()
-    if all((DATA/f'hope-ref-{n}.jpg').exists() for n in hope_rebuild.REFS) and not (DATA/'next-year-hope.mp4').exists():threading.Thread(target=hope_rebuild.shots,args=(api,DATA),daemon=True).start()
+    if (DATA/'hope-status.txt').exists() and 'not have enough credits' in (DATA/'hope-status.txt').read_text().lower():
+        threading.Thread(target=hope_rebuild.preview,args=(DATA,),daemon=True).start()
+    elif all((DATA/f'hope-ref-{n}.jpg').exists() for n in hope_rebuild.REFS) and not (DATA/'next-year-hope.mp4').exists():threading.Thread(target=hope_rebuild.shots,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)

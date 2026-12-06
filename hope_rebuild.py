@@ -160,3 +160,34 @@ def assemble(data,options=None):
             if abs(length(tmp)-expected)>1:raise RuntimeError('Combined duration verification failed')
             tmp.replace(combined);verify_audio(combined);update(data,'Scene 07 ready for review')
         except Exception as e:update(data,'Incomplete: '+(str(e) if isinstance(e,RuntimeError) else type(e).__name__))
+
+def preview(data):
+    """Export the completed footage and exact screen inserts without requesting any paid renders."""
+    data=Path(data)
+    with MUTEX:
+        try:
+            out=data/'next-year-hope-preview.mp4'
+            if out.exists() or not (data/'hope-new-scroll.mp4').exists():return
+            clips=[prepclip(data/'hope-new-scroll.mp4',data/'hope-tmp-preview-scroll.mp4',4,False),ui_clip(data,'ad'),ui_clip(data,'book')]
+            listing=data/'hope-tmp-preview-list.txt';listing.write_text('\n'.join("file '"+str(p)+"'" for p in clips))
+            base=data/'hope-tmp-preview-base.mp4';run(['-f','concat','-safe','0','-i',listing,'-c','copy',base])
+            tmp=data/'hope-preview.part.mp4'
+            filt='[1:a]loudnorm=I=-28:LRA=7:TP=-3,volume=.55,afade=t=in:d=0.75,afade=t=out:st=10.5:d=1.5,aresample=48000[a]'
+            run(['-i',base,'-stream_loop','-1','-i',data/'audio1-score.mp3','-filter_complex',filt,'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-t','12','-movflags','+faststart',tmp]);tmp.replace(out);verify_audio(out)
+            for p in data.glob('hope-tmp-*'):p.unlink(missing_ok=True)
+            print('Hope: Credit-blocked preview ready',flush=True)
+        except Exception as e:print('Hope: Preview failed '+type(e).__name__,flush=True)
+
+def resume(api,data):
+    """Only re-submit explicitly credit-rejected requests, never accepted task IDs."""
+    import json,time
+    data=Path(data)
+    with MUTEX:
+        status=data/'hope-status.txt'
+        if not status.exists() or 'not have enough credits' not in status.read_text().lower():return
+        for name in ('prayer','hope'):
+            marker=data/f'hope-new-{name}.task'
+            if marker.exists() and not json.loads(marker.read_text()).get('id'):
+                marker.rename(data/f'hope-new-{name}.credit-rejected-{time.time_ns()}.task')
+        update(data,'Resuming the two previously credit-rejected shots')
+    shots(api,data)
