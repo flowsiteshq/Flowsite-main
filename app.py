@@ -15,6 +15,7 @@ import ann_rebuild
 import betray_rebuild
 import home_rebuild
 import hope_rebuild
+import comeback_rebuild
 from PIL import Image,ImageOps
 import io
 app=Flask(__name__)
@@ -292,6 +293,43 @@ def hope_resume():
 def hope_reshoot():
     scene=DATA/'next-year-hope.mp4';combined=DATA/'next-year-active-seven-scenes.mp4';status=DATA/'hope-status.txt';preview=DATA/'next-year-hope-preview.mp4'
     return jsonify(status=status.read_text() if status.exists() else 'Awaiting reference artwork',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None,shots_ready=all((DATA/f'hope-new-{s[0]}.mp4').exists() for s in hope_rebuild.SHOTS),preview='/media/'+preview.name if preview.exists() else None)
+@app.post('/api/comeback-references')
+def comeback_references():
+    required=comeback_rebuild.REFS
+    if not (DATA/'next-year-active-seven-scenes.mp4').exists():return jsonify(error='Verified Scene 07 master is not yet ready'),409
+    uploaded={}
+    try:
+        for f in request.files.getlist('reference'):
+            name=Path(f.filename).stem
+            if name not in required or name in uploaded:return jsonify(error='Select the three named references'),400
+            raw=f.read(1600000)
+            with Image.open(io.BytesIO(raw)) as pic:
+                if pic.width*pic.height>5000000:return jsonify(error='Reference dimensions too large'),400
+                uploaded[name]=ImageOps.fit(pic.convert('RGB'),(720,1280))
+    except Exception:return jsonify(error='Invalid image'),400
+    if set(uploaded)!=required:return jsonify(error='Select all three named references'),400
+    with LOCK:
+        if any((DATA/f'comeback-ref-{n}.jpg').exists() for n in required):return jsonify(error='References already accepted'),409
+        for name,img in uploaded.items():img.save(DATA/f'comeback-ref-{name}.jpg',quality=92)
+        threading.Thread(target=comeback_rebuild.shots,args=(api,DATA),daemon=True).start()
+    return jsonify(message='References accepted. Rendering Scene 08.')
+@app.post('/api/comeback-assemble')
+def comeback_assemble():
+    if not all((DATA/f'comeback-new-{s[0]}.mp4').exists() for s in comeback_rebuild.SHOTS):return jsonify(error='Wait for all shots to finish'),409
+    body=request.get_json(silent=True) or {};opts={}
+    try:
+        for name,spec in body.items():
+            if name not in {s[0] for s in comeback_rebuild.SHOTS} or not isinstance(spec,dict):raise ValueError()
+            opts[name]={'crop':bool(spec.get('crop',False))}
+            if 'start' in spec:opts[name]['start']=float(spec['start'])
+            if 'end' in spec:opts[name]['end']=float(spec['end'])
+    except Exception:return jsonify(error='Invalid edit options'),400
+    threading.Thread(target=comeback_rebuild.assemble,args=(DATA,opts),daemon=True).start()
+    return jsonify(message='Assembling Scene 08')
+@app.get('/api/comeback-reshoot')
+def comeback_reshoot():
+    scene=DATA/'next-year-comeback.mp4';combined=DATA/'next-year-active-eight-scenes.mp4';status=DATA/'comeback-status.txt'
+    return jsonify(status=status.read_text() if status.exists() else 'Awaiting reference artwork',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None,shots_ready=all((DATA/f'comeback-new-{s[0]}.mp4').exists() for s in comeback_rebuild.SHOTS))
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')
 @app.get('/api/reference')
@@ -424,6 +462,7 @@ def startup():
     if (DATA/'hope-status.txt').exists() and 'not have enough credits' in (DATA/'hope-status.txt').read_text().lower():
         threading.Thread(target=hope_rebuild.preview,args=(DATA,),daemon=True).start()
     elif all((DATA/f'hope-ref-{n}.jpg').exists() for n in hope_rebuild.REFS) and not (DATA/'next-year-hope.mp4').exists():threading.Thread(target=hope_rebuild.shots,args=(api,DATA),daemon=True).start()
+    if all((DATA/f'comeback-ref-{n}.jpg').exists() for n in comeback_rebuild.REFS) and not (DATA/'next-year-comeback.mp4').exists():threading.Thread(target=comeback_rebuild.shots,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
