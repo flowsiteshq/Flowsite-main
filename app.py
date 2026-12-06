@@ -334,7 +334,10 @@ def startup():
     else:threading.Thread(target=gas_rebuild.pilot,args=(api,DATA),daemon=True).start()
     if all((DATA/f'shop-new-ref-{n}.jpg').exists() for n in ('open','counter','competition','phone')) and (DATA/'next-year-active-cut-reviewed.mp4').exists():threading.Thread(target=shop_rebuild.produce,args=(api,DATA),daemon=True).start()
     if (DATA/'next-year-active-through-shop-reviewed.mp4').exists():threading.Thread(target=ann_rebuild.produce,args=(api,DATA),daemon=True).start()
-    if all((DATA/f'betray-ref-{n}.jpg').exists() for n in betray_rebuild.REFS) and not (DATA/'next-year-betrayal.mp4').exists():threading.Thread(target=betray_rebuild.shots,args=(api,DATA),daemon=True).start()
+    if all((DATA/f'betray-new-{s[0]}.mp4').exists() for s in betray_rebuild.SHOTS) and (DATA/'betray-tmp-base.mp4').exists() and not (DATA/'next-year-active-five-scenes.mp4').exists():
+        # Resume only the already-authorized edit after the mixer-formatting failure.
+        threading.Thread(target=betray_rebuild.assemble,args=(DATA,{}),daemon=True).start()
+    elif all((DATA/f'betray-ref-{n}.jpg').exists() for n in betray_rebuild.REFS) and not (DATA/'next-year-betrayal.mp4').exists():threading.Thread(target=betray_rebuild.shots,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)

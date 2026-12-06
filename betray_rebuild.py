@@ -75,7 +75,7 @@ def assemble(data,options=None):
                 base=data/'betray-tmp-base.mp4'
                 run(['-f','concat','-safe','0','-i',l,'-c','copy',base])
                 for p in clips:p.unlink(missing_ok=True)
-                filt=f'[0:a]aresample=48000[n];[1:a]loudnorm=I=-28:LRA=7:TP=-3,volume=.45,afade=t=in:d=.75,afade=t=out:st={max(1,total-1.5)}:d=1.5,aresample=48000[m];[2:a]loudnorm=I=-32:LRA=7:TP=-3,volume=.38,aresample=48000[r];[n][m][r]amix=inputs=3:duration=first:normalize=0,alimiter=limit=.92[a]'
+                filt=f'[0:a]aresample=48000[n];[1:a]loudnorm=I=-28:LRA=7:TP=-3,volume=.45,afade=t=in:d=0.75,afade=t=out:st={max(1,total-1.5)}:d=1.5,aresample=48000[m];[2:a]loudnorm=I=-32:LRA=7:TP=-3,volume=.38,aresample=48000[r];[n][m][r]amix=inputs=3:duration=first:normalize=0,alimiter=limit=.92[a]'
                 tmp=data/'betray-final.part.mp4'
                 run(['-i',base,'-stream_loop','-1','-i',data/'audio1-score.mp3','-stream_loop','-1','-i',data/'ann-room.mp3','-filter_complex',filt,'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-t',total,'-movflags','+faststart',tmp])
                 tmp.replace(final);verify_audio(final)
