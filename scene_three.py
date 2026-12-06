@@ -1,5 +1,5 @@
 """Scene 3: Another empty day, a consistent shop setting and landlord dialogue."""
-import math,struct,wave,base64,time,json,shutil
+import math,struct,wave,base64,time,json,shutil,os
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image,ImageDraw,ImageFont,ImageOps,ImageFilter
@@ -125,7 +125,15 @@ def produce(api,data):
         target=data/'next-year-empty-business.mp4'
         if target.exists():update('Ready · 38-second empty business scene');return
         # Use the earlier gas-station image with the approved attire, plus same mature cast identity.
-        ref='data:image/jpeg;base64,'+base64.b64encode((data/'revised-reference.jpg').read_bytes()).decode()
+        approved=os.getenv('SHOP_REFERENCE_B64','')
+        if approved:
+            # New separately created, fully clothed storefront reference, not the rejected output.
+            source=data/'shop-still-open.png'
+            if not source.exists():
+                temp=data/'shop-reference.jpg';temp.write_bytes(base64.b64decode(approved))
+                Image.open(temp).convert('RGB').save(source,format='PNG')
+            ref='data:image/jpeg;base64,'+approved
+        else:ref='data:image/jpeg;base64,'+base64.b64encode((data/'revised-reference.jpg').read_bytes()).decode()
         update('Generating the empty shop and landlord dialogue')
         with ThreadPoolExecutor(max_workers=2) as pool:
             sound=pool.submit(audio,api,data)
