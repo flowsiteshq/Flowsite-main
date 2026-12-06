@@ -1,0 +1,2 @@
+# FlowSites Studios
+Dedicated image-to-video studio for NEXT YEAR. Set RUNWAYML_API_SECRET, STUDIO_PASSWORD and mount persistent storage at /data. Optional one-time AUTO_TEST=1 with OPENING_REFERENCE_B64. No secret or media in repository. Password-protected dashboard uses username vincent. Generation requires explicit approval on every manual shot. The first test runs once per persistent volume. Silent rough cut only; sound and advanced editing not implemented.
