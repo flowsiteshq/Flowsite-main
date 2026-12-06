@@ -8,6 +8,7 @@ import scene_three
 import review
 import clean_cut
 import scene_four
+import motion_cut
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -115,6 +116,10 @@ def quality_cut():
 def anniversary():
     p=DATA/'next-year-anniversary.mp4'; status=DATA/'ann-status.txt'
     return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing anniversary scene',url='/media/'+p.name if p.is_file() else None,combined='/media/next-year-first-four-scenes.mp4' if (DATA/'next-year-first-four-scenes.mp4').exists() else None)
+@app.get('/api/motion-cut')
+def motion_cut_status():
+    p=DATA/'next-year-motion-first-four.mp4'; first=DATA/'next-year-motion-first-three.mp4'; status=DATA/'motion-status.txt'
+    return jsonify(ready=p.is_file() or first.is_file(),status=status.read_text() if status.exists() else 'Preparing motion-first cut',url='/media/'+(p.name if p.is_file() else first.name) if p.is_file() or first.is_file() else None,combined='/media/'+p.name if p.is_file() else None)
 @app.get('/api/reference')
 def reference():
     p=DATA/'reference.jpg'
@@ -239,6 +244,7 @@ def startup():
     if (DATA/'next-year-first-three-scenes.mp4').exists():
         threading.Thread(target=clean_cut.produce,args=(DATA,),daemon=True).start()
         if os.getenv('ANNIVERSARY_REFERENCE_B64'):threading.Thread(target=scene_four.produce,args=(api,DATA),daemon=True).start()
+        if (DATA/'next-year-anniversary.mp4').exists():threading.Thread(target=motion_cut.produce,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)

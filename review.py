@@ -7,7 +7,7 @@ LOCK=threading.Lock()
 SHOTS=[
  ('Bedroom: awake','scene1-v2-first.mp4'),('Bedroom: reaction','scene1-v2-reaction.mp4'),
  ('Gas: card reader','gas-video-pump-card.mp4'),('Gas: center console','gas-video-console.mp4'),('Gas: cashier','gas-video-cashier.mp4'),('Gas: fuel pump','gas-video-pump-gas.mp4'),
- ('Shop: unlocking','shop-video-open.mp4'),('Shop: waiting','shop-video-wait.mp4'),('Shop: competition','shop-video-competitor.mp4'),('Shop: phone call','shop-video-phone.mp4'),('Shop: reaction','shop-video-reaction.mp4'),('Anniversary: wide','ann-video-wide.mp4'),('Anniversary: wife','ann-video-wife.mp4'),('Anniversary: Michael','ann-video-man.mp4')]
+ ('Shop: unlocking','shop-video-open.mp4'),('Shop: waiting','shop-video-wait.mp4'),('Shop: competition','shop-video-competitor.mp4'),('Shop: phone call','shop-video-phone.mp4'),('Shop: reaction','shop-video-reaction.mp4'),('Anniversary: wide','ann-video-wide.mp4'),('Anniversary: wife','ann-video-wife.mp4'),('Anniversary: Michael','ann-video-man.mp4'),('Anniversary: doorway motion','ann-motion-door.mp4'),('Anniversary: alone motion','ann-motion-alone.mp4')]
 def sheet(data,index):
     data=Path(data);label,name=SHOTS[index];source=data/name;target=data/(f'qa-{index}.jpg')
     if not source.is_file():raise FileNotFoundError(name)
