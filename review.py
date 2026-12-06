@@ -1,0 +1,26 @@
+"""Private production QA: frame contact sheets for each generated shot."""
+from pathlib import Path
+import subprocess,threading
+from PIL import Image,ImageDraw,ImageFont
+from scene_one import FONT
+LOCK=threading.Lock()
+SHOTS=[
+ ('Bedroom: awake','scene1-v2-first.mp4'),('Bedroom: reaction','scene1-v2-reaction.mp4'),
+ ('Gas: card reader','gas-video-pump-card.mp4'),('Gas: center console','gas-video-console.mp4'),('Gas: cashier','gas-video-cashier.mp4'),('Gas: fuel pump','gas-video-pump-gas.mp4'),
+ ('Shop: unlocking','shop-video-open.mp4'),('Shop: waiting','shop-video-wait.mp4'),('Shop: competition','shop-video-competitor.mp4'),('Shop: phone call','shop-video-phone.mp4'),('Shop: reaction','shop-video-reaction.mp4')]
+def sheet(data,index):
+    data=Path(data);label,name=SHOTS[index];source=data/name;target=data/(f'qa-{index}.jpg')
+    if not source.is_file():raise FileNotFoundError(name)
+    if target.exists() and target.stat().st_mtime>=source.stat().st_mtime:return target
+    with LOCK:
+        if target.exists() and target.stat().st_mtime>=source.stat().st_mtime:return target
+        # 10 evenly sampled frames at half-second intervals; a visual check, not a guarantee.
+        work=data/'qa-work';work.mkdir(exist_ok=True)
+        for p in work.glob('frame-*.jpg'):p.unlink()
+        subprocess.run(['ffmpeg','-nostdin','-y','-hide_banner','-loglevel','error','-i',str(source),'-vf','fps=2,scale=200:356:force_original_aspect_ratio=decrease,pad=200:356:(ow-iw)/2:(oh-ih)/2','-frames:v','10',str(work/'frame-%02d.jpg')],check=True,timeout=60)
+        frames=sorted(work.glob('frame-*.jpg'));canvas=Image.new('RGB',(1060,790),'#10151e');d=ImageDraw.Draw(canvas)
+        for i,p in enumerate(frames):
+            x=10+(i%5)*210;y=8+(i//5)*390
+            canvas.paste(Image.open(p),(x,y));d.text((x+5,y+360),f'{i*.5:.1f}s',font=ImageFont.truetype(FONT,17),fill='white')
+        canvas.save(target,quality=88)
+        return target

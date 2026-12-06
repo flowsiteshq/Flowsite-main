@@ -1,16 +1,20 @@
 import os,json,uuid,base64,time,threading,urllib.request,urllib.error,hmac,subprocess
 from pathlib import Path
-from flask import Flask,request,jsonify,send_from_directory,Response
+from flask import Flask,request,jsonify,send_from_directory,Response,session,redirect,render_template_string
 import scene_one
 import audio_mix
 import scene_two
 import scene_three
+import review
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
 LOCK=threading.Lock()
 KEY=os.getenv('RUNWAYML_API_SECRET','')
 PASS=os.getenv('STUDIO_PASSWORD','')
+import hashlib
+app.secret_key=hashlib.sha256(('studio-session-v1:'+PASS).encode()).digest() if PASS else os.urandom(32)
+app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SECURE=True,SESSION_COOKIE_SAMESITE='Strict')
 PROMPT="Cinematic mature 3D animated drama. Maintain the exact character appearance and bedroom composition. The exhausted man is already awake, staring at the ceiling. His wife remains asleep beside him. His phone vibrates on the bedside table, and he slowly turns his eyes toward it with anxious resignation. Subtle natural breathing, restrained facial acting, slow cinematic push-in, cold moonlight. No cuts, no text, no time jump."
 def api(path,body=None):
     req=urllib.request.Request('https://api.dev.runwayml.com/v1/'+path,data=None if body is None else json.dumps(body).encode(),headers={'Authorization':'Bearer '+KEY,'X-Runway-Version':'2024-11-06','Content-Type':'application/json','X-Runway-Tags':'project:next-year'},method='GET' if body is None else 'POST')
@@ -54,11 +58,31 @@ def launch(prompt,image,title,ident=None):
         write(job);threading.Thread(target=work,args=(job,image),daemon=True).start();return job
 @app.before_request
 def protect():
-    if request.path=='/health':return
+    if request.path in ('/health','/review-login'):return
     a=request.authorization
-    if not PASS or not a or not hmac.compare_digest(a.username or '', 'vincent') or not hmac.compare_digest(a.password or '',PASS):
+    if not PASS or not (session.get('studio_auth') is True or (a and hmac.compare_digest(a.username or '', 'vincent') and hmac.compare_digest(a.password or '',PASS))):
         return Response('Studio authentication required',401,{'WWW-Authenticate':'Basic realm="FlowSites Studios"'})
     if request.method=='POST' and request.headers.get('X-Studio-Action')!='1':return jsonify(error='Invalid request'),403
+@app.route('/review-login',methods=['GET','POST'])
+def review_login():
+    error=''
+    if request.method=='POST':
+        user=request.form.get('username','');password=request.form.get('password','')
+        if PASS and hmac.compare_digest(user,'vincent') and hmac.compare_digest(password,PASS):
+            session.clear();session['studio_auth']=True;return redirect('/review')
+        error='Incorrect studio credentials.'
+    return render_template_string("""<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio review sign-in</title><style>body{background:#11151d;color:#eef;font:16px system-ui;max-width:420px;margin:60px auto;padding:20px}input{display:block;width:100%;box-sizing:border-box;padding:12px;margin:8px 0 20px;background:#232935;border:1px solid #576375;border-radius:8px;color:white}button{padding:12px 18px;background:#ef914a;border:0;border-radius:8px;font-weight:bold}</style><h1>FlowSites Studios</h1><p>Private production review</p><form method="post"><label>Username<input name="username" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button type="submit">Sign in</button></form><p>{{error}}</p>""",error=error)
+@app.get('/review')
+def review_page():
+    try:idx=int(request.args.get('shot','0'))
+    except ValueError:idx=0
+    idx=max(0,min(idx,len(review.SHOTS)-1))
+    return render_template_string("""<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shot quality review</title><style>body{background:#11151d;color:#eef;font:16px system-ui;max-width:1120px;margin:auto;padding:20px}a{color:#f8ac6e}img{width:100%;max-width:1060px;border:1px solid #46515f;border-radius:8px}video{height:420px;max-width:100%}article{padding:16px 0;border-bottom:1px solid #45505f}nav{display:flex;flex-wrap:wrap;gap:12px}</style><h1>Shot quality review</h1><p>Ten sample frames per clip. Click a shot to inspect it; play the original clip to check movement.</p><nav>{% for i,label,name in items %}<a href="/review?shot={{i}}">{{label}}</a>{% endfor %}</nav><article><h2>{{label}}</h2><img src="/review/frame/{{index}}" alt="Contact sheet: {{label}}"><p><video controls preload="metadata" src="/media/{{name}}"></video></p><a href="/">Back to studio</a></article>""",items=[(i,l,n) for i,(l,n) in enumerate(review.SHOTS)],index=idx,label=review.SHOTS[idx][0],name=review.SHOTS[idx][1])
+@app.get('/review/frame/<int:index>')
+def review_frame(index):
+    if not 0<=index<len(review.SHOTS):return '',404
+    try:return send_from_directory(DATA,review.sheet(DATA,index).name)
+    except FileNotFoundError:return '',404
 @app.get('/health')
 def health():return 'ok'
 @app.get('/')
