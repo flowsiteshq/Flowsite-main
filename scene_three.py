@@ -1,5 +1,5 @@
 """Scene 3: Another empty day, a consistent shop setting and landlord dialogue."""
-import math,struct,wave,base64,time
+import math,struct,wave,base64,time,json,shutil
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image,ImageDraw,ImageFont,ImageOps,ImageFilter
@@ -10,7 +10,25 @@ from audio_mix import asset as audio_asset
 W,H=720,1280
 def log(s):print('Empty business: '+s,flush=True)
 def make_shot(api,data,ident,prompt,motion,refs):
-    still=task(api,data,'shop-still-'+ident,'text_to_image',{'model':'gen4_image_turbo','ratio':'720:1280','promptText':prompt,'referenceImages':refs},'png')
+    original=data/('shop-still-'+ident+'.png')
+    state=data/('shop-still-'+ident+'.task')
+    body={'model':'gen4_image_turbo','ratio':'720:1280','promptText':prompt,'referenceImages':refs}
+    if not original.exists() and state.exists():
+        record=json.loads(state.read_text())
+        if record.get('id'):
+            detail=api('tasks/'+record['id'])
+            if detail.get('status')=='FAILED':
+                code=str(detail.get('failureCode',''));reason=str(detail.get('failure',''))
+                log('Previous storefront asset failed: '+code+' '+reason[:300])
+                if any(word in (code+' '+reason).lower() for word in ('moderation','safety','policy','prohibited')):
+                    raise RuntimeError('Runway declined the storefront image under its content rules')
+                # Retry one confirmed failed task with a neutral clothed character reference.
+                # No paid duplicate on restart: the retry has its own persistent task ID.
+                if ident=='open':
+                    body['referenceImages']=[{'uri':image_uri(data/'gas-still-console.png',data,'shop-character-alt'),'tag':'michael'}]
+                alternate=task(api,data,'shop-still-'+ident+'-retry','text_to_image',body,'png')
+                shutil.copyfile(alternate,original)
+    still=task(api,data,'shop-still-'+ident,'text_to_image',body,'png')
     uri=image_uri(still,data,'shop-ref-'+ident)
     return still,task(api,data,'shop-video-'+ident,'image_to_video',{'model':'gen4_turbo','ratio':'720:1280','duration':5,'promptImage':uri,'promptText':motion},'mp4')
 def produce_shots(api,data,ref):

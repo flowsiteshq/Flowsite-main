@@ -30,7 +30,9 @@ def task(api,data,ident,endpoint,body,extension):
                     if not chunk:break
                     f.write(chunk)
             path.with_suffix('.part').replace(path);log('saved '+ident);return path
-        if status in ('FAILED','CANCELED'):raise RuntimeError(ident+' '+status)
+        if status in ('FAILED','CANCELED'):
+            log(ident+' '+status+' '+str(result.get('failureCode',''))+' '+str(result.get('failure',''))[:300])
+            raise RuntimeError(ident+' '+status)
         time.sleep(8)
     raise RuntimeError(ident+' timed out')
 def image_uri(path,data,name):
