@@ -10,6 +10,7 @@ import clean_cut
 import scene_four
 import motion_cut
 import gas_rebuild
+import shop_rebuild
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -138,6 +139,10 @@ def motion_cut_status():
 def gas_reshoot():
     p=DATA/'gas-v2-cashier-dialogue.mp4'; status=DATA/'gas-v2-status.txt'
     return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing gas station reshoot',url='/media/'+p.name if p.is_file() else None,full='/media/next-year-gas-reshoot-reviewed.mp4' if (DATA/'next-year-gas-reshoot-reviewed.mp4').is_file() else None,combined='/media/next-year-active-cut-reviewed.mp4' if (DATA/'next-year-active-cut-reviewed.mp4').is_file() else None)
+@app.get('/api/shop-reshoot')
+def shop_reshoot():
+    scene=DATA/'next-year-shop-reshoot.mp4';combined=DATA/'next-year-active-through-shop.mp4';status=DATA/'shop-new-status.txt'
+    return jsonify(status=status.read_text() if status.exists() else 'Preparing shop reshoot',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None)
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')
 @app.get('/api/reference')
@@ -260,6 +265,7 @@ def startup():
     # Active production reset: preserve opening and archived media, do not resume superseded scenes.
     if os.getenv('GAS_NEW_PUMPCARD_01'):threading.Thread(target=gas_rebuild.rebuild,args=(api,DATA),daemon=True).start()
     else:threading.Thread(target=gas_rebuild.pilot,args=(api,DATA),daemon=True).start()
+    if os.getenv('SHOP_NEW_COUNTER_01') and (DATA/'next-year-active-cut-reviewed.mp4').exists():threading.Thread(target=shop_rebuild.produce,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
