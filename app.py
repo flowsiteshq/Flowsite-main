@@ -2,6 +2,7 @@ import os,json,uuid,base64,time,threading,urllib.request,urllib.error,hmac,subpr
 from pathlib import Path
 from flask import Flask,request,jsonify,send_from_directory,Response
 import scene_one
+import audio_mix
 app=Flask(__name__)
 app.config['MAX_CONTENT_LENGTH']=6*1024*1024
 DATA=Path(os.getenv('DATA_DIR','/data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -64,9 +65,12 @@ def home():return send_from_directory('static','index.html')
 def list_jobs():return jsonify(jobs())
 @app.get('/api/sequence')
 def sequence():
-    ready=(DATA/'next-year-opening.mp4').is_file()
-    state=(DATA/'scene1-status.txt').read_text() if (DATA/'scene1-status.txt').exists() else 'Preparing'
-    return jsonify(ready=ready,status=state,url='/media/next-year-opening.mp4' if ready else None)
+    final=DATA/'next-year-opening-sound.mp4'
+    old=DATA/'next-year-opening.mp4'
+    ready=final.is_file() or old.is_file()
+    statusfile=DATA/'scene1-v2-status.txt'
+    state=statusfile.read_text() if statusfile.exists() else ((DATA/'scene1-status.txt').read_text() if (DATA/'scene1-status.txt').exists() else 'Preparing')
+    return jsonify(ready=ready,status=state,url='/media/'+(final.name if final.is_file() else old.name) if ready else None)
 @app.get('/api/reference')
 def reference():
     p=DATA/'reference.jpg'
@@ -126,6 +130,50 @@ def produce_opening():
         update('Ready')
     except Exception as e:
         update('Render error: '+type(e).__name__)
+def produce_revision():
+    import concurrent.futures
+    final=DATA/'next-year-opening-sound.mp4'
+    status=DATA/'scene1-v2-status.txt'
+    def update(value):
+        status.write_text(value);print('Revision: '+value,flush=True)
+    def once_video(ident,title,prompt,ref):
+        target=DATA/(ident+'.mp4')
+        if target.is_file():return target
+        path=DATA/(ident+'.json')
+        if path.is_file():
+            for _ in range(180):
+                if target.is_file():return target
+                j=json.loads(path.read_text())
+                if j['status'] in ['ERROR','FAILED','CANCELED']:break
+                time.sleep(10)
+            raise RuntimeError(ident+' failed or interrupted; no duplicate generation')
+        job={'id':ident,'title':title,'prompt':prompt,'status':'QUEUED','created':time.time()}
+        write(job);work(job,ref)
+        if not target.is_file():raise RuntimeError(ident+' did not render')
+        return target
+    try:
+        if final.is_file():update('Ready · revised characters, voice, music and effects');return
+        b64=os.getenv('REVISED_REFERENCE_B64','')
+        if not b64:return
+        reference=DATA/'revised-reference.jpg'
+        if not reference.exists():reference.write_bytes(base64.b64decode(b64))
+        (DATA/'reference.jpg').write_bytes(reference.read_bytes())
+        update('Generating revised bedroom footage and original audio')
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            audio=pool.submit(audio_mix.stems,api,DATA)
+            first=once_video('scene1-v2-first','01B · Sleepless at 3:17 AM (revised)','Cinematic mature 3D animated drama, maintain the exact older heavier-set man and older sleeping wife from this first frame. He is already awake, staring at the ceiling, exhausted and worried. Phone vibrates and he shifts his eyes toward it. Keep natural breathing, slow cinematic push-in, cold night lighting, no cuts, no text, wife remains asleep.','data:image/jpeg;base64,'+b64)
+            frame=DATA/'scene1-v2-end.jpg'
+            scene_one.run(['-sseof','-0.16','-i',first,'-frames:v','1','-q:v','3',frame])
+            update('Generating revised reaction shot and soundtrack')
+            once_video('scene1-v2-reaction','02B · Negative $67 (revised)','Continue the exact same older heavyset man, older sleeping wife and setting; he silently reacts to bad news on the phone. Brow furrows, eyes close slowly, weary breath, looks down in defeat. Keep same faces and proportions, subtle dramatic movement, intimate steady camera, no speech or cuts.','data:image/jpeg;base64,'+base64.b64encode(frame.read_bytes()).decode())
+            voice,music=audio.result()
+        update('Mixing music, internal dialogue and synchronized payment effects')
+        revised=DATA/'next-year-opening-revised.mp4'
+        scene_one.assemble(DATA,'scene1-v2-first.mp4','scene1-v2-reaction.mp4',revised.name)
+        audio_mix.mix(DATA,revised,voice,music,final)
+        update('Ready · revised characters, voice, music and effects')
+    except Exception as e:
+        update('Revision incomplete: '+(str(e) if isinstance(e,RuntimeError) else type(e).__name__))
 def startup():
     try:
         api('organization');print('Runway API authentication verified',flush=True)
@@ -141,6 +189,7 @@ def startup():
         try:launch(PROMPT,'data:image/jpeg;base64,'+ref,'01 · Sleepless at 3:17 AM','opening-test')
         except Exception as e:print('Opening test could not start: '+str(e),flush=True)
     threading.Thread(target=produce_opening,daemon=True).start()
+    if os.getenv('REVISED_REFERENCE_B64'):threading.Thread(target=produce_revision,daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)

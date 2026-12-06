@@ -62,17 +62,17 @@ def sound(out,seconds):
             v*=min(1,t/.2,(seconds-t)/.4)
             buf.extend(struct.pack('<h',int(max(-1,min(1,v))*32767)))
         f.writeframes(buf)
-def assemble(data):
+def assemble(data,first_input="opening-test.mp4",reaction_input="scene1-reaction.mp4",output="next-year-opening.mp4"):
     data=Path(data); first=data/'s1-first-normalized.mp4'; reaction=data/'s1-reaction-normalized.mp4'
-    normalize(data/'opening-test.mp4',first)
-    normalize(data/'scene1-reaction.mp4',reaction)
+    normalize(data/first_input,first)
+    normalize(data/reaction_input,reaction)
     segments=[first,*bank_insert(data),reaction]
     # Using a deterministic concat order; all streams have equal dimensions + fps.
     lst=data/'s1-list.txt';lst.write_text('\n'.join("file '"+str(p)+"'" for p in segments))
     wav=data/'s1-roomtone.wav';sound(wav,30)
     target=data/'next-year-opening.part.mp4'
     run(['-f','concat','-safe','0','-i',lst,'-i',wav,'-map','0:v','-map','1:a','-shortest','-c:v','copy','-c:a','aac','-b:a','96k','-movflags','+faststart',target])
-    target.replace(data/'next-year-opening.mp4')
+    target.replace(data/output)
     for p in data.glob('s1-*'):
         if p.is_file():p.unlink()
-    print('NEXT YEAR opening sequence rendered: next-year-opening.mp4',flush=True)
+    print('NEXT YEAR opening sequence rendered: '+output,flush=True)
