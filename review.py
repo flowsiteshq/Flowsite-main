@@ -5,6 +5,7 @@ from PIL import Image,ImageDraw,ImageFont
 from scene_one import FONT
 LOCK=threading.Lock()
 SHOTS=[
+ ('Betrayal: arrival','betray-new-arrival.mp4'),('Betrayal: reveal','betray-new-reveal.mp4'),('Betrayal: confrontation','betray-new-confrontation.mp4'),('Betrayal: call','betray-new-call.mp4'),('Betrayal: reaction','betray-new-reaction.mp4'),
  ('New anniversary: arrival','ann-new-arrival.mp4'),('New anniversary: anniversary','ann-new-anniversary.mp4'),('New anniversary: dinner','ann-new-dinner.mp4'),('New anniversary: noodles','ann-new-noodles.mp4'),('New anniversary: embarrassed','ann-new-embarrassed.mp4'),('New anniversary: reassure','ann-new-reassure.mp4'),('New anniversary: last-year','ann-new-last-year.mp4'),('New anniversary: promise','ann-new-promise.mp4'),('New anniversary: departure','ann-new-departure.mp4'),('New anniversary: alone','ann-new-alone.mp4'),
  ('New shop: open','shop-new-open.mp4'),('New shop: wait','shop-new-wait.mp4'),('New shop: competition','shop-new-competition.mp4'),('New shop: listen','shop-new-listen.mp4'),('New shop: reply','shop-new-reply.mp4'),('New shop: reaction','shop-new-reaction.mp4'),
  ('Reshoot: card reader','gas-new-pumpcard.mp4'),('Reshoot: console','gas-new-console.mp4'),('Reshoot: Michael orders','gas-new-michael-order.mp4'),('Reshoot: cashier replies','gas-new-cashier.mp4'),('Reshoot: Michael replies','gas-new-michael-reply.mp4'),('Reshoot: fuel pump','gas-new-fuel.mp4'),('Reshoot: driver','gas-new-driver.mp4'),
@@ -13,7 +14,7 @@ SHOTS=[
  ('Gas: card reader','gas-video-pump-card.mp4'),('Gas: center console','gas-video-console.mp4'),('Gas: cashier','gas-video-cashier.mp4'),('Gas: fuel pump','gas-video-pump-gas.mp4'),
  ('Shop: unlocking','shop-video-open.mp4'),('Shop: waiting','shop-video-wait.mp4'),('Shop: competition','shop-video-competitor.mp4'),('Shop: phone call','shop-video-phone.mp4'),('Shop: reaction','shop-video-reaction.mp4'),('Anniversary: wide','ann-video-wide.mp4'),('Anniversary: wife','ann-video-wife.mp4'),('Anniversary: Michael','ann-video-man.mp4'),('Anniversary: doorway motion','ann-motion-door.mp4'),('Anniversary: alone motion','ann-motion-alone.mp4')]
 def sheet(data,index):
-    data=Path(data);label,name=SHOTS[index];source=data/name;target=data/(f'qa-v5-{index}.jpg')
+    data=Path(data);label,name=SHOTS[index];source=data/name;target=data/(f'qa-v6-{index}.jpg')
     if not source.is_file():raise FileNotFoundError(name)
     if target.exists() and target.stat().st_mtime>=source.stat().st_mtime:return target
     with LOCK:

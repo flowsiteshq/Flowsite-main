@@ -12,6 +12,7 @@ import motion_cut
 import gas_rebuild
 import shop_rebuild
 import ann_rebuild
+import betray_rebuild
 from PIL import Image,ImageOps
 import io
 app=Flask(__name__)
@@ -172,6 +173,43 @@ def shop_reshoot():
 def ann_reshoot():
     scene=DATA/'next-year-anniversary-reshoot-reviewed.mp4';combined=DATA/'next-year-active-four-scenes-verified.mp4';status=DATA/'ann-new-status.txt'
     return jsonify(status=status.read_text() if status.exists() else 'Preparing anniversary reshoot',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None)
+@app.post('/api/betray-references')
+def betray_references():
+    required=betray_rebuild.REFS
+    if not (DATA/'next-year-active-four-scenes-verified.mp4').exists():return jsonify(error='Verified Scene 04 master is not yet ready'),409
+    uploaded={}
+    try:
+        for f in request.files.getlist('reference'):
+            name=Path(f.filename).stem
+            if name not in required or name in uploaded:return jsonify(error='Select the four named references'),400
+            raw=f.read(1600000)
+            with Image.open(io.BytesIO(raw)) as pic:
+                if pic.width*pic.height>5000000:return jsonify(error='Reference dimensions too large'),400
+                uploaded[name]=ImageOps.fit(pic.convert('RGB'),(720,1280))
+    except Exception:return jsonify(error='Invalid image'),400
+    if set(uploaded)!=required:return jsonify(error='Select all four named references'),400
+    with LOCK:
+        if any((DATA/f'betray-ref-{n}.jpg').exists() for n in required):return jsonify(error='References already accepted'),409
+        for name,img in uploaded.items():img.save(DATA/f'betray-ref-{name}.jpg',quality=92)
+        threading.Thread(target=betray_rebuild.shots,args=(api,DATA),daemon=True).start()
+    return jsonify(message='References accepted. Rendering Scene 05.')
+@app.post('/api/betray-assemble')
+def betray_assemble():
+    if not all((DATA/f'betray-new-{s[0]}.mp4').exists() for s in betray_rebuild.SHOTS):return jsonify(error='Wait for all shots to finish'),409
+    body=request.get_json(silent=True) or {};opts={}
+    try:
+        for name,spec in body.items():
+            if name not in {s[0] for s in betray_rebuild.SHOTS} or not isinstance(spec,dict):raise ValueError()
+            opts[name]={'crop':bool(spec.get('crop',False))}
+            if 'start' in spec:opts[name]['start']=float(spec['start'])
+            if 'end' in spec:opts[name]['end']=float(spec['end'])
+    except Exception:return jsonify(error='Invalid edit options'),400
+    threading.Thread(target=betray_rebuild.assemble,args=(DATA,opts),daemon=True).start()
+    return jsonify(message='Assembling Scene 05')
+@app.get('/api/betray-reshoot')
+def betray_reshoot():
+    scene=DATA/'next-year-betrayal.mp4';combined=DATA/'next-year-active-five-scenes.mp4';status=DATA/'betray-status.txt'
+    return jsonify(status=status.read_text() if status.exists() else 'Awaiting reference artwork',url='/media/'+scene.name if scene.exists() else None,combined='/media/'+combined.name if combined.exists() else None,shots_ready=all((DATA/f'betray-new-{s[0]}.mp4').exists() for s in betray_rebuild.SHOTS))
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')
 @app.get('/api/reference')
@@ -296,6 +334,7 @@ def startup():
     else:threading.Thread(target=gas_rebuild.pilot,args=(api,DATA),daemon=True).start()
     if all((DATA/f'shop-new-ref-{n}.jpg').exists() for n in ('open','counter','competition','phone')) and (DATA/'next-year-active-cut-reviewed.mp4').exists():threading.Thread(target=shop_rebuild.produce,args=(api,DATA),daemon=True).start()
     if (DATA/'next-year-active-through-shop-reviewed.mp4').exists():threading.Thread(target=ann_rebuild.produce,args=(api,DATA),daemon=True).start()
+    if all((DATA/f'betray-ref-{n}.jpg').exists() for n in betray_rebuild.REFS) and not (DATA/'next-year-betrayal.mp4').exists():threading.Thread(target=betray_rebuild.shots,args=(api,DATA),daemon=True).start()
 if __name__=='__main__':
     threading.Thread(target=startup,daemon=True).start()
     app.run(host='0.0.0.0',port=int(os.getenv('PORT','8080')),threaded=True)
