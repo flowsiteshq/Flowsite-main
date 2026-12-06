@@ -137,7 +137,7 @@ def motion_cut_status():
 @app.get('/api/gas-reshoot')
 def gas_reshoot():
     p=DATA/'gas-v2-cashier-dialogue.mp4'; status=DATA/'gas-v2-status.txt'
-    return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing gas station reshoot',url='/media/'+p.name if p.is_file() else None,full='/media/next-year-gas-reshoot.mp4' if (DATA/'next-year-gas-reshoot.mp4').is_file() else None,combined='/media/next-year-active-cut.mp4' if (DATA/'next-year-active-cut.mp4').is_file() else None)
+    return jsonify(ready=p.is_file(),status=status.read_text() if status.exists() else 'Preparing gas station reshoot',url='/media/'+p.name if p.is_file() else None,full='/media/next-year-gas-reshoot-reviewed.mp4' if (DATA/'next-year-gas-reshoot-reviewed.mp4').is_file() else None,combined='/media/next-year-active-cut-reviewed.mp4' if (DATA/'next-year-active-cut-reviewed.mp4').is_file() else None)
 @app.get('/archive')
 def archive():return send_from_directory('static','archive.html')
 @app.get('/api/reference')

@@ -112,7 +112,8 @@ def rebuild(api,data):
     data=Path(data);status=data/'gas-v2-status.txt'
     def update(s):status.write_text(s);log(s)
     try:
-        if (data/'next-year-active-cut.mp4').exists():update('Ready for quality review · new gas station and retained opening');return
+        if (data/'next-year-active-cut.mp4').exists():
+            update('Applying final continuity edits');post_review(data);update('Ready for quality review · new gas station and retained opening');return
         update('Generating seven new premium shots')
         # Three simultaneous provider tasks maximum; saved task IDs prevent duplicate generation on restart.
         # Validate one corrected request first; only proceed when it succeeds.
@@ -122,5 +123,24 @@ def rebuild(api,data):
             for f in futures:f.result()
         update('Assembling native dialogue, accurate prop displays, and audio')
         edit_full(data)
+        post_review(data)
         update('Ready for quality review · new gas station and retained opening')
     except Exception as e:update('Incomplete: '+(str(e) if isinstance(e,RuntimeError) else type(e).__name__))
+
+def post_review(data):
+    """Remove the final two seconds of the console shot where he returns the bills."""
+    data=Path(data);source=data/'next-year-gas-reshoot.mp4'
+    target=data/'next-year-gas-reshoot-reviewed.mp4';combined=data/'next-year-active-cut-reviewed.mp4'
+    if not target.exists():
+        temp=data/'gas-reviewed.part.mp4'
+        filters='[0:v]trim=start=0:end=12,setpts=PTS-STARTPTS[v0];[0:a]atrim=start=0:end=12,asetpts=PTS-STARTPTS[a0];[0:v]trim=start=14:end=44,setpts=PTS-STARTPTS[v1];[0:a]atrim=start=14:end=44,asetpts=PTS-STARTPTS[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]'
+        run(['-i',source,'-filter_complex',filters,'-map','[v]','-map','[a]','-c:v','libx264','-crf','20','-preset','veryfast','-threads','2','-c:a','aac','-b:a','192k','-movflags','+faststart',temp])
+        temp.replace(target);verify_audio(target)
+    if not combined.exists():
+        opening=data/'gas-reviewed-opening.mp4'
+        prepclip(data/'motion-scene-1.mp4',opening,23,True)
+        lst=data/'gas-reviewed-list.txt';lst.write_text("file '"+str(opening)+"'\nfile '"+str(target)+"'")
+        tmp=data/'gas-reviewed-combined.part.mp4'
+        run(['-f','concat','-safe','0','-i',lst,'-c:v','libx264','-crf','20','-preset','veryfast','-threads','2','-c:a','aac','-b:a','192k','-movflags','+faststart',tmp])
+        tmp.replace(combined);opening.unlink(missing_ok=True);lst.unlink(missing_ok=True)
+    log('Reviewed gas scene and active cut exported')
