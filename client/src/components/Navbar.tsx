@@ -143,7 +143,7 @@ export default function Navbar() {
             Log in
           </Link>
           <Link
-            href="/free-website"
+            href="/free-website-offer"
             className="inline-flex h-10 items-center whitespace-nowrap rounded-xl bg-blue-600 px-4 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:bg-blue-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
           >
             Get a Free Website
@@ -151,7 +151,7 @@ export default function Navbar() {
         </div>
 
         <Link
-          href="/free-website"
+          href="/free-website-offer"
           className="ml-auto inline-flex h-9 shrink-0 items-center rounded-lg bg-blue-600 px-3 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 lg:hidden"
         >
           Free Website
