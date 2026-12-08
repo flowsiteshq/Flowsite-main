@@ -10,8 +10,8 @@ describe("Free Website Program", () => {
 
     expect(page).toContain("Your business deserves an amazing website.");
     expect(page).toContain("We’ll build it for free.");
-    expect(page).toContain("Plans start at");
-    expect(page).toContain("12-month service commitment");
+    expect(page).toContain("$49/month");
+    expect(page).toContain("one-page business website");
     expect(page).toContain("No subscription or payment created by this form");
     expect(page).toContain("No payment details are collected here.");
     expect(page).toContain("Cue AI chat is being introduced");
@@ -38,7 +38,6 @@ describe("Free Website Program", () => {
 
     expect(app).toContain('path="/free-website" component={FreeWebsite}');
     expect(routers).toContain("freeWebsite: freeWebsiteRouter");
-    expect(navbar).toContain('{ href: "/free-website", label: "Free Website" }');
-    expect(navbar).toContain('href="/free-website"');
+    expect(navbar).toContain('href="/free-website-offer"');
   });
 });

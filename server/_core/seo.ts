@@ -28,11 +28,11 @@ const pageMetadata: Record<string, PageMetadata> = {
   },
   "/free-website": {
     title: "Apply for a Free Business Website | FlowSites",
-    description: "Apply for the FlowSites free business website offer and schedule a consultation with our U.S.-based team.",
+    description: "Apply for a qualifying one-page business website with $0 design fee and $49/month hosting and maintenance.",
   },
   "/free-website-offer": {
     title: "Free Website Offer for Business Owners | FlowSites",
-    description: "Tell FlowSites about your business, apply for a free website, and schedule your consultation with our U.S.-based team.",
+    description: "Apply for a qualifying one-page business website with $0 design fee and $49/month hosting and maintenance.",
   },
   "/ai-services": {
     title: "AI Automation Services for Small Businesses | FlowSites",

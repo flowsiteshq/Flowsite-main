@@ -189,7 +189,7 @@ export const homepageFAQSchema = {
       name: "What's included in your web design pricing?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "All FlowSites packages include custom website design, mobile-responsive development, DojoFlow CRM integration, contact forms with CRM sync, SEO foundation setup, and post-launch support. Starter starts at $1,497, Growth at $2,997, and Authority at $4,997.",
+        text: "Qualifying one-page websites have $0 design fee and $49/month hosting and maintenance. Five-page Pay & Save costs $499 setup plus $49/month ($548 initially). Five-page Launch Now costs $99/month for a 12-month minimum ($1,188 total), with $0 setup fee.",
       },
     },
     {
@@ -229,7 +229,7 @@ export const homepageFAQSchema = {
       name: "What if I need changes after my website launches?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "All packages include post-launch support (30 days for Starter, 90 days for Growth and Authority). We also offer ongoing maintenance and optimization retainers for clients who want continuous improvement.",
+        text: "Website packages include routine hosting and maintenance. Additional development, automation and marketing services are quoted separately.",
       },
     },
   ],

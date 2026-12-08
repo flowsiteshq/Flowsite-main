@@ -61,6 +61,7 @@ export default function HoustonWebDesign() {
               <Link href="/free-website-offer" className="inline-flex h-13 items-center justify-center gap-2 rounded-xl bg-blue-500 px-6 text-sm font-bold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-400">Get Your Free Website <ArrowRight size={17} /></Link>
               <a href="tel:+18889333010" className="inline-flex h-13 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-6 text-sm font-bold text-white transition hover:bg-white hover:text-slate-950"><PhoneCall size={17} /> Call (888) 933-3010</a>
             </div>
+            <p className="mt-4 text-sm text-slate-200">Qualifying one-page website: $0 design fee + $49/month hosting and maintenance.</p>
           </div>
 
           <div className="rounded-[2rem] border border-white/15 bg-slate-950/55 p-7 shadow-2xl shadow-blue-950/40 backdrop-blur-md sm:p-9">

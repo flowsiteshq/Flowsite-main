@@ -9,15 +9,12 @@ import { leadCaptureHref } from "@/lib/leadCapture";
 const CONSENT_DISCLOSURE = "By checking this box, you agree that FlowSites may contact you by text about your Free Website Program request. Consent is optional and is not a condition of purchase. Message and data rates may apply. Reply STOP to opt out.";
 
 const planCards = [
-  { name: "Website Starter", price: "$99", detail: "per month", items: ["Free initial design", "Up to five pages", "Hosting and SSL", "Basic SEO setup", "Routine maintenance"] },
-  { name: "Business Growth", price: "$149", detail: "per month", items: ["Everything in Starter", "Website chat", "Lead capture", "CRM integration", "Lead notifications"] },
-  { name: "AI Receptionist", price: "$249", detail: "per month", items: ["Everything in Growth", "AI call answering", "Lead qualification", "Authorized SMS follow-up", "Appointment booking"], featured: true },
-  { name: "AI Business Pro", price: "$399", detail: "per month", items: ["Everything in Receptionist", "Advanced automation", "Follow-up sequences", "Advanced reporting", "Priority support"] },
+  { name: "Free Website Offer", price: "$49", detail: "per month", items: ["$0 initial design fee", "One-page business website", "Mobile-friendly design", "Hosting and SSL", "Routine maintenance"], featured: true },
 ];
 
 const faqs = [
-  ["What does “free website” mean?", "It means there is no upfront design or development fee when you enroll in an eligible FlowSites monthly service plan. The monthly service plan is not free."],
-  ["Is there a contract?", "The Website Starter program is presented with a 12-month service commitment. The exact services, ownership, cancellation terms, and any third-party costs are reviewed before you enroll."],
+  ["What does “free website” mean?", "A qualifying one-page business website has a $0 design fee with required hosting and maintenance at $49/month."],
+  ["Is there a contract?", "Service commitment, ownership, cancellation terms and any third-party costs are confirmed in writing before enrollment."],
   ["Will I be enrolled when I request a preview?", "No. A preview request simply gives the FlowSites team information to review your business. It does not create a subscription, payment, or obligation."],
   ["Can I use my existing domain?", "Yes. Share your current site or domain in the request form and the team can review your starting point."],
 ];
@@ -25,7 +22,7 @@ const faqs = [
 export default function FreeWebsite() {
   useSEO({
     title: "Free Website Program | FlowSites",
-    description: "Request a professional website preview from FlowSites. Eligible monthly service plans start at $99/month with a 12-month commitment.",
+    description: "Request a professional website preview from FlowSites. Qualifying one-page websites have no upfront design fee and require $49/month hosting and maintenance.",
     canonical: "/free-website",
   });
 
@@ -66,12 +63,12 @@ export default function FreeWebsite() {
             <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-300/30 bg-blue-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[.18em] text-blue-100"><Sparkles size={14} /> Free Website Program</p>
             <h1 className="max-w-3xl text-5xl font-black tracking-[-.055em] sm:text-6xl lg:text-7xl">Your business deserves an amazing website.</h1>
             <p className="mt-5 text-3xl font-semibold text-blue-300 sm:text-4xl">We’ll build it for free.</p>
-            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">Get a professional, mobile-friendly business website with no upfront design or development fee when you enroll in an eligible FlowSites monthly service plan.</p>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">Get a professional, mobile-friendly one-page business website with no upfront design or development fee and required $49/month hosting and maintenance.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a href="#preview-request" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-500 px-6 font-bold text-white shadow-[0_14px_38px_rgba(37,99,235,.36)] transition hover:bg-blue-400">Get my free website preview <ArrowRight size={17} /></a>
               <Link href={leadCaptureHref({ intent: "Talk to Cue AI about the Free Website Program" })} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-6 font-bold text-white transition hover:bg-white/10"><MessageCircle size={17} /> Talk to Cue AI</Link>
             </div>
-            <p className="mt-5 text-sm text-slate-400">Plans start at <strong className="text-white">$99/month</strong> with a 12-month service commitment. “Free” refers to the initial website design and development fee, not the monthly subscription.</p>
+            <p className="mt-5 text-sm text-slate-400">Hosting and maintenance are <strong className="text-white">$49/month</strong>. The initial design fee is $0 for qualifying one-page websites.</p>
             <p className="mt-3 text-sm text-slate-400">Cue AI chat is being introduced. The Cue option starts a guided FlowSites intake request today; it does not represent an active automated sales chat.</p>
           </div>
           <div className="rounded-[2rem] border border-white/10 bg-white/[.07] p-5 shadow-2xl backdrop-blur-sm sm:p-7">
@@ -93,8 +90,8 @@ export default function FreeWebsite() {
 
       <section className="border-y border-slate-200 bg-slate-50 px-5 py-20">
         <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl"><p className="text-sm font-bold uppercase tracking-[.18em] text-blue-600">Monthly service options</p><h2 className="mt-3 text-4xl font-black tracking-[-.045em]">Clear plans for the next step.</h2><p className="mt-4 leading-relaxed text-slate-600">These proposed options are reviewed with you before enrollment. AI use, phone/SMS allowances, third-party costs, cancellation, and ownership terms must be confirmed in writing before checkout is enabled.</p></div>
-          <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-4">{planCards.map(plan => <article key={plan.name} className={`relative flex min-h-[390px] flex-col rounded-2xl border p-6 ${plan.featured ? "border-blue-500 bg-[#061631] text-white shadow-xl shadow-blue-900/20" : "border-slate-200 bg-white"}`}>
+          <div className="max-w-2xl"><p className="text-sm font-bold uppercase tracking-[.18em] text-blue-600">Monthly service options</p><h2 className="mt-3 text-4xl font-black tracking-[-.045em]">Clear plans for the next step.</h2><p className="mt-4 leading-relaxed text-slate-600">The one-page offer is reviewed with you before enrollment. For a five-page business website, see our <Link href="/#packages" className="font-semibold text-blue-600 underline">website packages</Link>. AI automation and other upgrades are quoted separately.</p></div>
+          <div className="mt-10 grid max-w-md gap-5">{planCards.map(plan => <article key={plan.name} className={`relative flex min-h-[390px] flex-col rounded-2xl border p-6 ${plan.featured ? "border-blue-500 bg-[#061631] text-white shadow-xl shadow-blue-900/20" : "border-slate-200 bg-white"}`}>
             {plan.featured && <span className="absolute -top-3 left-6 rounded-full bg-blue-500 px-3 py-1 text-xs font-bold text-white">Most complete</span>}
             <h3 className="text-xl font-bold">{plan.name}</h3><div className="mt-5 flex items-end gap-1"><span className="text-4xl font-black">{plan.price}</span><span className={plan.featured ? "pb-1 text-sm text-slate-300" : "pb-1 text-sm text-slate-500"}>{plan.detail}</span></div>
             <ul className={`mt-7 space-y-3 text-sm ${plan.featured ? "text-slate-200" : "text-slate-600"}`}>{plan.items.map(item => <li className="flex gap-2" key={item}><Check size={16} className="mt-0.5 shrink-0 text-blue-500" />{item}</li>)}</ul>

@@ -43,7 +43,7 @@ export default function FreeWebsiteOffer() {
   useSEO({
     title: "Get a Free Website | FlowSites",
     description:
-      "Get a professional business website with no upfront design fee. Hosting and maintenance are $49 per month.",
+      "Get a professional one-page business website with no upfront design fee. Hosting and maintenance are $49 per month.",
     canonical: "/free-website-offer",
   });
   const [form, setForm] = useState({
@@ -145,7 +145,7 @@ export default function FreeWebsiteOffer() {
               <span className="text-blue-300">Built for free.</span>
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-slate-300">
-              Get a professional website that helps customers find you, trust
+              Get a professional one-page website that helps customers find you, trust
               you, and get in touch.
             </p>
             <div className="mt-6 flex items-end gap-3">
@@ -174,7 +174,7 @@ export default function FreeWebsiteOffer() {
               ))}
             </ul>
             <p className="mt-5 text-xs leading-relaxed text-slate-400">
-              Applies to qualifying standard business websites. Scope, service
+              Applies to qualifying one-page business websites. Scope, service
               terms and any additional costs are confirmed before enrollment.
             </p>
           </div>

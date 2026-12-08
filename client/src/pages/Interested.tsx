@@ -21,8 +21,8 @@ const benefits = [
   },
   {
     icon: BarChart3,
-    title: "Starting at $499",
-    description: "Affordable packages for every stage of your business growth.",
+    title: "$0 one-page design fee",
+    description: "Qualifying one-page websites require $49/month hosting and maintenance.",
   },
 ];
 
@@ -91,7 +91,7 @@ export default function Interested() {
             </h1>
 
             <p className="text-lg text-white/60 mb-10 leading-relaxed">
-              Tell us about your business and we'll reach out personally to discuss how FlowSites can help you get more customers — starting at just <strong className="text-white">$499</strong>.
+              Tell us about your business and we'll reach out personally to discuss how FlowSites can help you get more customers — with a qualifying one-page website for <strong className="text-white">$0 design fee + $49/month hosting and maintenance</strong>.
             </p>
 
             <div className="space-y-5">
