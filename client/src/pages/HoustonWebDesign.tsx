@@ -4,9 +4,9 @@ import { useSEO } from "@/hooks/useSEO";
 import { leadCaptureHref } from "@/lib/leadCapture";
 
 const services = [
-  { icon: Globe2, title: "Website design and development", copy: "A fast, mobile-first website built around the questions Houston customers ask before they call, book, or buy." },
-  { icon: Megaphone, title: "Lead generation and marketing", copy: "Focused landing pages, campaign creative, conversion tracking, and calls to action that turn local attention into inquiries." },
-  { icon: Bot, title: "AI automation", copy: "Automated lead response, appointment follow-up, customer communication, and practical workflows that help your team move faster." },
+  { icon: Globe2, image: "/flowsites-service-websites.webp", title: "Website design and development", copy: "A fast, mobile-first website built around the questions Houston customers ask before they call, book, or buy." },
+  { icon: Megaphone, image: "/flowsites-service-video.webp", title: "Lead generation and marketing", copy: "Focused landing pages, campaign creative, conversion tracking, and calls to action that turn local attention into inquiries." },
+  { icon: Bot, image: "/flowsites-service-automation.webp", title: "AI automation", copy: "Automated lead response, appointment follow-up, customer communication, and practical workflows that help your team move faster." },
 ];
 
 const faqs = [
@@ -49,20 +49,21 @@ export default function HoustonWebDesign() {
 
   return (
     <div className="bg-white text-slate-950">
-      <section className="relative isolate overflow-hidden bg-[#020814] pb-24 pt-36 text-white sm:pb-28 sm:pt-44">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_82%_20%,rgba(37,99,235,0.34),transparent_30%),radial-gradient(circle_at_8%_85%,rgba(14,165,233,0.18),transparent_32%)]" />
+      <section className="relative isolate overflow-hidden bg-[#020814] pb-24 pt-36 text-white sm:pb-32 sm:pt-44 lg:min-h-[780px] lg:flex lg:items-center">
+        <img src="/houston-skyline.webp" alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_center]" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(2,8,20,0.96),rgba(2,8,20,0.68)_48%,rgba(2,8,20,0.12)),linear-gradient(0deg,rgba(2,8,20,0.85),transparent_50%)]" />
         <div className="container grid items-center gap-14 lg:grid-cols-[1.1fr_0.9fr]">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-blue-300/25 bg-blue-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-blue-100"><MapPin size={15} /> Houston-based digital growth team</p>
-            <h1 className="mt-7 max-w-4xl text-5xl font-black leading-[0.94] tracking-[-0.055em] sm:text-6xl lg:text-7xl">Houston web design built to turn attention into customers.</h1>
-            <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-200">FlowSites combines professional websites, lead generation, AI automation, software, and marketing creative into one practical system for growing businesses.</p>
+            <h1 className="mt-7 max-w-4xl text-5xl font-black leading-[0.94] tracking-[-0.055em] sm:text-6xl lg:text-7xl">Houston, let’s build something <span className="text-sky-300">extraordinary.</span></h1>
+            <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-200">Houston web design, lead generation, intelligent AI automation, custom software, and cinematic marketing. Built right here in Houston, Texas.</p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link href={intakeUrl} className="inline-flex h-13 items-center justify-center gap-2 rounded-xl bg-blue-500 px-6 text-sm font-bold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-400">Request a Free Consultation <ArrowRight size={17} /></Link>
+              <Link href="/free-website-offer" className="inline-flex h-13 items-center justify-center gap-2 rounded-xl bg-blue-500 px-6 text-sm font-bold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-400">Get Your Free Website <ArrowRight size={17} /></Link>
               <a href="tel:+18889333010" className="inline-flex h-13 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-6 text-sm font-bold text-white transition hover:bg-white hover:text-slate-950"><PhoneCall size={17} /> Call (888) 933-3010</a>
             </div>
           </div>
 
-          <div className="rounded-[2rem] border border-white/15 bg-white/[0.07] p-7 shadow-2xl shadow-blue-950/40 backdrop-blur sm:p-9">
+          <div className="rounded-[2rem] border border-white/15 bg-slate-950/55 p-7 shadow-2xl shadow-blue-950/40 backdrop-blur-md sm:p-9">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-300">Built around your business</p>
             <h2 className="mt-4 text-3xl font-black tracking-tight">A complete online foundation.</h2>
             <ul className="mt-7 space-y-4">
@@ -81,11 +82,14 @@ export default function HoustonWebDesign() {
             <h2 className="mt-4 text-4xl font-black tracking-[-0.045em] sm:text-6xl">One team for the website, leads, and follow-up.</h2>
           </div>
           <div className="mt-12 grid gap-5 lg:grid-cols-3">
-            {services.map(({ icon: Icon, title, copy }) => (
-              <article key={title} className="rounded-[1.5rem] border border-slate-200 bg-white p-7 shadow-sm">
+            {services.map(({ icon: Icon, title, copy, image }) => (
+              <article key={title} className="group overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-sm">
+                <div className="aspect-[16/10] overflow-hidden bg-slate-950"><img src={image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" /></div>
+                <div className="p-7">
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Icon size={22} /></span>
                 <h3 className="mt-6 text-2xl font-black tracking-tight">{title}</h3>
                 <p className="mt-4 text-sm leading-7 text-slate-600">{copy}</p>
+                </div>
               </article>
             ))}
           </div>
