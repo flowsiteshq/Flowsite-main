@@ -7,8 +7,8 @@ const SITE_URL = "https://www.flow-sites.com";
 
 const pageMetadata: Record<string, PageMetadata> = {
   "/": {
-    title: "Houston Web Design, AI Automation & Marketing | FlowSites",
-    description: "Houston-based FlowSites builds high-converting websites, AI automation, lead generation systems, and marketing creative for businesses across the United States.",
+    title: "Web Design, AI Automation & Marketing | FlowSites",
+    description: "FlowSites builds high-converting websites, AI automation, lead generation systems, and marketing creative for businesses across the United States.",
   },
   "/houston-web-design": {
     title: "Houston Web Design & AI Automation Company | FlowSites",
@@ -23,8 +23,8 @@ const pageMetadata: Record<string, PageMetadata> = {
     description: "See websites, software, customer journeys, and automation systems FlowSites has created for martial arts, restaurants, professional services, and local businesses.",
   },
   "/contact": {
-    title: "Contact FlowSites | Houston Web Design Consultation",
-    description: "Talk with the Houston-based FlowSites team about your website, AI automation, lead generation, software, or digital marketing project.",
+    title: "Contact FlowSites | Free Web Design Consultation",
+    description: "Talk with the U.S.-based FlowSites team about your website, AI automation, lead generation, software, or digital marketing project.",
   },
   "/free-website": {
     title: "Apply for a Free Business Website | FlowSites",

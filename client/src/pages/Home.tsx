@@ -250,8 +250,8 @@ function EditorialServicePanel({ eyebrow, title, copy, image, href, action, icon
 
 export default function Home() {
   useSEO({
-    title: "Houston Web Design, AI Automation & Marketing | FlowSites",
-    description: "Houston-based FlowSites builds high-converting websites, AI automation, lead generation systems, and marketing creative for businesses across the United States.",
+    title: "Web Design, AI Automation & Marketing | FlowSites",
+    description: "FlowSites builds high-converting websites, AI automation, lead generation systems, and marketing creative for businesses across the United States.",
     canonical: "/",
   });
 
@@ -264,8 +264,8 @@ export default function Home() {
         <div className="container grid min-h-[43rem] items-center gap-12 py-16 lg:grid-cols-[0.78fr_1.22fr] lg:py-24">
           <div className="max-w-3xl">
             <p className="inline-flex items-center gap-2 rounded-full border border-blue-300/25 bg-blue-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-blue-100 backdrop-blur"><Sparkles size={13} /> Websites · AI automation · cinematic video</p>
-            <h1 className="mt-7 text-5xl font-black leading-[0.91] tracking-[-0.065em] text-white sm:text-6xl lg:text-8xl">Houston Websites.<br />Engineered <span className="bg-gradient-to-r from-blue-300 via-blue-400 to-sky-300 bg-clip-text text-transparent">To Grow.</span></h1>
-            <p className="mt-7 max-w-xl text-base leading-7 text-slate-200 sm:text-lg">High-performance websites, lead generation, intelligent AI automation, and cinematic video production from a Houston-based team.</p>
+            <h1 className="mt-7 text-5xl font-black leading-[0.91] tracking-[-0.065em] text-white sm:text-6xl lg:text-8xl">Your Vision.<br />Engineered <span className="bg-gradient-to-r from-blue-300 via-blue-400 to-sky-300 bg-clip-text text-transparent">Into Reality.</span></h1>
+            <p className="mt-7 max-w-xl text-base leading-7 text-slate-200 sm:text-lg">High-performance websites, lead generation, intelligent AI automation, and cinematic video production for businesses nationwide.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row"><a href="#services" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-500 px-5 text-sm font-bold text-white shadow-[0_14px_38px_rgba(37,99,235,0.42)] transition hover:bg-blue-400 active:scale-[0.98]">Explore our services <ArrowRight size={16} /></a><Link href="/portfolio" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/[0.07] px-5 text-sm font-bold text-white backdrop-blur transition hover:bg-white hover:text-slate-950 active:scale-[0.98]"><Play size={15} /> View our work</Link></div>
             <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold text-blue-50/80"><span className="inline-flex items-center gap-2"><Globe2 size={16} className="text-blue-300" />Free one-page design · $49/mo hosting</span><span className="inline-flex items-center gap-2"><Clock3 size={16} className="text-blue-300" />48-hour qualifying delivery</span><span className="inline-flex items-center gap-2"><Bot size={16} className="text-blue-300" />AI-powered automation</span><span className="inline-flex items-center gap-2"><Film size={16} className="text-blue-300" />Cinematic video production</span></div>
           </div>

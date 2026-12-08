@@ -133,10 +133,9 @@ export const organizationSchema = {
   url: "https://www.flow-sites.com",
   logo: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/gMsOiiuXbDHSbeWO.png",
   description:
-    "Houston-based FlowSites builds high-converting websites, AI automation, lead generation systems, software, and marketing creative for businesses across the United States.",
+    "FlowSites builds high-converting websites, AI automation, lead generation systems, software, and marketing creative for businesses across the United States.",
   foundingDate: "2023",
   areaServed: [
-    { "@type": "City", name: "Houston" },
     { "@type": "Country", name: "United States" },
   ],
   address: {
