@@ -5,6 +5,7 @@
 import { Link } from "wouter";
 import { leadCaptureHref } from "@/lib/leadCapture";
 import ScrollReveal from "@/components/ScrollReveal";
+import { useSEO } from "@/hooks/useSEO";
 import {
   Bot,
   Clock,
@@ -175,6 +176,35 @@ export const CORE_TECH_FEATURES: TechFeature[] = [
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function IndustryLanding({ config }: { config: IndustryConfig }) {
   const accent = config.accentColor;
+  const pageUrl = `https://www.flow-sites.com/industries/${config.slug}`;
+
+  useSEO({
+    title: `${config.name} Website Design & AI Automation`,
+    description: `FlowSites builds conversion-focused websites, lead capture systems, and AI automation for ${config.name.toLowerCase()}. Request a free consultation.`,
+    keywords: `${config.name.toLowerCase()} website design, ${config.name.toLowerCase()} marketing, ${config.name.toLowerCase()} lead generation, business automation`,
+    canonical: `/industries/${config.slug}`,
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        name: `${config.name} Website Design and Automation`,
+        serviceType: ["Website Design", "Lead Generation", "AI Business Automation"],
+        provider: { "@id": "https://www.flow-sites.com/#organization" },
+        areaServed: { "@type": "Country", name: "United States" },
+        url: pageUrl,
+        description: config.heroSubheadline,
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://www.flow-sites.com/" },
+          { "@type": "ListItem", position: 2, name: "Industries", item: "https://www.flow-sites.com/services" },
+          { "@type": "ListItem", position: 3, name: config.name, item: pageUrl },
+        ],
+      },
+    ],
+  });
 
   return (
     <div className="bg-white">

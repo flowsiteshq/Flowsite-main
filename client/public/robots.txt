@@ -1,9 +1,25 @@
 User-agent: *
 Allow: /
 
-# Block admin and private routes
-Disallow: /admin/
+# Private account, billing, administration, and one-time access routes
 Disallow: /api/
+Disallow: /admin/
+Disallow: /admin-login
+Disallow: /flowsites-admin
+Disallow: /portal
+Disallow: /client-portal
+Disallow: /client-login
+Disallow: /client-billing
+Disallow: /client-setup
+Disallow: /client-reset-password
+Disallow: /accept-invite
+Disallow: /accept-tech-invite
+Disallow: /invoice/
+Disallow: /rep-dashboard
+Disallow: /rep-login
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /analyzer/results/
 
-# Sitemap location
 Sitemap: https://www.flow-sites.com/sitemap.xml

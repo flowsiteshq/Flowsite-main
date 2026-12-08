@@ -7,6 +7,7 @@ const companyLinks = [
   { href: "/portfolio", label: "Portfolio" },
   { href: "/analyzer", label: "Analyzer" },
   { href: "/contact", label: "Contact" },
+  { href: "/houston-web-design", label: "Houston Web Design" },
 ];
 
 const serviceLinks = [
@@ -19,12 +20,12 @@ const serviceLinks = [
 ];
 
 const industries = [
-  "Martial Arts & Fitness",
-  "Restaurants & Cafés",
-  "Salons & Spas",
-  "Health & Wellness",
-  "Real Estate",
-  "Insurance & Finance",
+  { label: "Martial Arts & Fitness", href: "/industries/martial-arts" },
+  { label: "Restaurants & Cafés", href: "/industries/restaurants" },
+  { label: "Salons & Spas", href: "/industries/salons" },
+  { label: "Health & Wellness", href: "/industries/health-wellness" },
+  { label: "Real Estate", href: "/industries/real-estate" },
+  { label: "Insurance & Finance", href: "/industries/insurance" },
 ];
 
 const linkClass = "text-sm text-slate-500 transition-colors hover:text-blue-600";
@@ -57,7 +58,7 @@ export default function Footer() {
             {serviceLinks.map((link) => <Link key={link.label} href={link.href} className={linkClass}>{link.label}</Link>)}
           </FooterColumn>
           <FooterColumn title="Industries">
-            {industries.map((industry) => <Link key={industry} href="/ai-intake?intent=Explore%20industry%20website" className={linkClass}>{industry}</Link>)}
+            {industries.map((industry) => <Link key={industry.href} href={industry.href} className={linkClass}>{industry.label}</Link>)}
           </FooterColumn>
         </div>
 

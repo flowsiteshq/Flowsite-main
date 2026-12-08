@@ -39,7 +39,7 @@ export function useSEO({
 }: SEOProps = {}) {
   useEffect(() => {
     const fullTitle = title
-      ? `${title} | FlowSites`
+      ? title.toLowerCase().includes("flowsites") ? title : `${title} | FlowSites`
       : DEFAULT_TITLE;
     const metaDesc = description || DEFAULT_DESCRIPTION;
     const metaOgTitle = ogTitle || title || DEFAULT_TITLE;
@@ -83,13 +83,16 @@ export function useSEO({
     if (keywords) setMeta('meta[name="keywords"]', keywords);
     setMeta('meta[name="robots"]', noIndex ? "noindex,nofollow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1");
 
+    const canonicalPath = canonical || window.location.pathname;
+    const canonicalUrl = `${CANONICAL_BASE}${canonicalPath === "/" ? "/" : canonicalPath.replace(/\/$/, "")}`;
+
     // Open Graph
     setMeta('meta[property="og:title"]', metaOgTitle);
     setMeta('meta[property="og:description"]', metaOgDesc);
     setMeta('meta[property="og:image"]', metaOgImage);
     setMeta('meta[property="og:type"]', ogType);
     setMeta('meta[property="og:site_name"]', SITE_NAME);
-    setMeta('meta[property="og:url"]', canonical ? `${CANONICAL_BASE}${canonical}` : window.location.href);
+    setMeta('meta[property="og:url"]', canonicalUrl);
 
     // Twitter Card
     setMeta('meta[name="twitter:card"]', "summary_large_image");
@@ -99,9 +102,7 @@ export function useSEO({
     setMeta('meta[name="twitter:site"]', "@FlowSites");
 
     // Canonical
-    if (canonical) {
-      setLink("canonical", `${CANONICAL_BASE}${canonical}`);
-    }
+    setLink("canonical", canonicalUrl);
 
     // JSON-LD structured data
     const existingJsonLd = document.querySelectorAll('script[data-seo="json-ld"]');
@@ -132,16 +133,29 @@ export const organizationSchema = {
   url: "https://www.flow-sites.com",
   logo: "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/gMsOiiuXbDHSbeWO.png",
   description:
-    "FlowSites is a premium web design agency specializing in high-converting websites for martial arts schools, fitness studios, and service businesses with native DojoFlow CRM integration.",
+    "Houston-based FlowSites builds high-converting websites, AI automation, lead generation systems, software, and marketing creative for businesses across the United States.",
   foundingDate: "2023",
-  areaServed: "US",
+  areaServed: [
+    { "@type": "City", name: "Houston" },
+    { "@type": "Country", name: "United States" },
+  ],
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Houston",
+    addressRegion: "TX",
+    addressCountry: "US",
+  },
+  telephone: "+1-888-933-3010",
+  email: "hello@flow-sites.com",
+  priceRange: "$$",
   serviceType: [
     "Web Design",
     "Web Development",
     "CRM Integration",
-    "DojoFlow Integration",
     "Lead Generation",
-    "Martial Arts Website Design",
+    "AI Business Automation",
+    "Software Development",
+    "AI Video Production",
   ],
   contactPoint: {
     "@type": "ContactPoint",
@@ -163,14 +177,6 @@ export const websiteSchema = {
   description: "Premium web design agency for martial arts schools and service businesses",
   publisher: {
     "@id": "https://www.flow-sites.com/#organization",
-  },
-  potentialAction: {
-    "@type": "SearchAction",
-    target: {
-      "@type": "EntryPoint",
-      urlTemplate: "https://www.flow-sites.com/?q={search_term_string}",
-    },
-    "query-input": "required name=search_term_string",
   },
 };
 
