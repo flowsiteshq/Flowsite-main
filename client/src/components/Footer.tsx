@@ -72,7 +72,7 @@ export default function Footer() {
             <Link href="/refund-policy" className="text-xs text-slate-400 transition-colors hover:text-blue-600">Refund Policy</Link>
             <Link href="/client-billing" className="text-xs text-slate-400 transition-colors hover:text-blue-600">Client Portal</Link>
             <Link href="/flowsites-admin-secret" className="text-xs text-slate-400 transition-colors hover:text-blue-600">Admin access</Link>
-            <p className="text-xs text-slate-400">Built with <span className="text-blue-600">precision</span></p>
+            <p className="text-xs text-slate-400">Designed to make your business <span className="text-blue-600">flow.</span></p>
           </div>
         </div>
       </div>
