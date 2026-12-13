@@ -19,7 +19,8 @@ const DEFAULT_TITLE = "FlowSites | Martial Arts & Service Business Web Design Ag
 const DEFAULT_DESCRIPTION =
   "FlowSites builds high-converting websites for martial arts schools, fitness studios, and service businesses. Native DojoFlow CRM integration, automated lead capture, and enrollment-focused design. 150+ sites launched.";
 const DEFAULT_OG_IMAGE =
-  "https://files.manuscdn.com/user_upload_by_module/session_file/310419663031545745/urOWhqfyIrKAoifg.png";
+  "https://www.flow-sites.com/flowsites-social-card-v2.jpg";
+const DEFAULT_OG_ALT = "FlowSites — Your Business. Beautifully Online. Designed to make your business flow.";
 const SITE_NAME = "FlowSites";
 const CANONICAL_BASE = "https://www.flow-sites.com";
 
@@ -90,6 +91,18 @@ export function useSEO({
     setMeta('meta[property="og:title"]', metaOgTitle);
     setMeta('meta[property="og:description"]', metaOgDesc);
     setMeta('meta[property="og:image"]', metaOgImage);
+    if (metaOgImage === DEFAULT_OG_IMAGE) {
+      setMeta('meta[property="og:image:type"]', "image/jpeg");
+      setMeta('meta[property="og:image:width"]', "1200");
+      setMeta('meta[property="og:image:height"]', "630");
+      setMeta('meta[property="og:image:alt"]', DEFAULT_OG_ALT);
+      setMeta('meta[name="twitter:image:alt"]', DEFAULT_OG_ALT);
+    } else {
+      // Custom page-specific images must not inherit the dimensions or alt text of the brand card.
+      for (const selector of ['meta[property="og:image:type"]', 'meta[property="og:image:width"]', 'meta[property="og:image:height"]', 'meta[property="og:image:alt"]', 'meta[name="twitter:image:alt"]']) {
+        document.querySelector(selector)?.remove();
+      }
+    }
     setMeta('meta[property="og:type"]', ogType);
     setMeta('meta[property="og:site_name"]', SITE_NAME);
     setMeta('meta[property="og:url"]', canonicalUrl);

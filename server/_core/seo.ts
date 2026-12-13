@@ -1,12 +1,16 @@
 type PageMetadata = {
   title: string;
   description: string;
+  socialTitle?: string;
+  socialDescription?: string;
 };
 
 const SITE_URL = "https://www.flow-sites.com";
 
 const pageMetadata: Record<string, PageMetadata> = {
   "/": {
+    socialTitle: "FlowSites | Your Business. Beautifully Online.",
+    socialDescription: "Premium websites, AI automation, lead generation and marketing creative. Designed to make your business flow.",
     title: "Web Design, AI Automation & Marketing | FlowSites",
     description: "FlowSites builds high-converting websites, AI automation, lead generation systems, and marketing creative for businesses across the United States.",
   },
@@ -104,14 +108,18 @@ export function injectSeoMetadata(template: string, url: string) {
   } : fallback);
   const canonical = `${SITE_URL}${pathname === "/" ? "/" : pathname}`;
 
+  // Only the home page uses the brand-specific share message; preserve page-specific SEO for all other URLs.
+  const socialTitle = pathname === "/" ? fallback.socialTitle ?? metadata.title : metadata.title;
+  const socialDescription = pathname === "/" ? fallback.socialDescription ?? metadata.description : metadata.description;
+
   let html = template.replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(metadata.title)}</title>`);
   html = replaceMeta(html, "name", "title", metadata.title);
   html = replaceMeta(html, "name", "description", metadata.description);
-  html = replaceMeta(html, "property", "og:title", metadata.title);
-  html = replaceMeta(html, "property", "og:description", metadata.description);
+  html = replaceMeta(html, "property", "og:title", socialTitle);
+  html = replaceMeta(html, "property", "og:description", socialDescription);
   html = replaceMeta(html, "property", "og:url", canonical);
-  html = replaceMeta(html, "name", "twitter:title", metadata.title);
-  html = replaceMeta(html, "name", "twitter:description", metadata.description);
+  html = replaceMeta(html, "name", "twitter:title", socialTitle);
+  html = replaceMeta(html, "name", "twitter:description", socialDescription);
   html = replaceMeta(html, "name", "robots", isPrivatePath(pathname) ? "noindex,nofollow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1");
   html = html.replace(/<link\s+rel=["']canonical["'][^>]*>/i, `<link rel="canonical" href="${canonical}" />`);
   return html;

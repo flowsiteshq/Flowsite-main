@@ -252,6 +252,8 @@ export default function Home() {
   useSEO({
     title: "Web Design, AI Automation & Marketing | FlowSites",
     description: "FlowSites builds high-converting websites, AI automation, lead generation systems, and marketing creative for businesses across the United States.",
+    ogTitle: "FlowSites | Your Business. Beautifully Online.",
+    ogDescription: "Premium websites, AI automation, lead generation and marketing creative. Designed to make your business flow.",
     canonical: "/",
   });
 
