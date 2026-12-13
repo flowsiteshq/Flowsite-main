@@ -1,4 +1,3 @@
-import SocialLinks from "./SocialLinks";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ChevronDown, Menu, X } from "lucide-react";
@@ -137,7 +136,6 @@ export default function Navbar() {
         </div>
 
         <div className="ml-auto hidden shrink-0 items-center gap-4 lg:flex">
-          <div className="hidden xl:block"><SocialLinks compact /></div>
           <Link
             href="/client-billing"
             className="whitespace-nowrap text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
@@ -218,7 +216,6 @@ export default function Navbar() {
             >
               Log in
             </Link>
-            <div className="mt-2 border-t border-slate-100 pt-2"><SocialLinks /></div>
           </div>
         </div>
       )}
