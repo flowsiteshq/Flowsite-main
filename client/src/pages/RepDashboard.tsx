@@ -420,7 +420,7 @@ export default function RepDashboard() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-white">My Clients</h2>
               <button
-                onClick={() => setActiveTab("create")}
+                onClick={() => showToast("An administrator must prepare the signed service agreement and upfront invoice before a new client is authorized.", "error")}
                 className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[oklch(0.5_0.2_25)] text-white text-sm font-medium hover:bg-[oklch(0.55_0.22_25)] transition-colors"
               >
                 <PlusCircle size={15} />

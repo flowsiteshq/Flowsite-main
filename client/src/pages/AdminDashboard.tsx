@@ -1,3 +1,4 @@
+import { AgreementGatePanel } from "@/components/AgreementGatePanel";
 /**
  * FlowSites Admin CRM Dashboard
  * Full-screen immersive CRM — no public nav/footer
@@ -1547,99 +1548,7 @@ export default function AdminDashboard() {
             )}
 
             {/* Convert Lead to Client Modal */}
-            {convertingLeadId !== null && (
-              <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                <div className={`rounded-2xl p-6 max-w-md w-full shadow-2xl border ${isDark ? "bg-[oklch(0.12_0.01_260)] border-white/15" : "bg-white border-gray-200"}`}>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
-                      <ArrowRightCircle size={18} className="text-emerald-400" />
-                    </div>
-                    <div>
-                      <h3 className={`font-bold text-base ${isDark ? "text-white" : "text-gray-900"}`}>Convert Lead to Client</h3>
-                      <p className={`text-xs ${isDark ? "text-white/40" : "text-gray-500"}`}>
-                        {convertLeadPrefillQuery.data ? `${convertLeadPrefillQuery.data.clientName} — ${convertLeadPrefillQuery.data.clientEmail}` : "Loading lead data…"}
-                      </p>
-                    </div>
-                  </div>
-                  {convertLeadPrefillQuery.isLoading ? (
-                    <div className="flex justify-center py-6"><RefreshCw size={20} className="animate-spin text-emerald-400" /></div>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>Plan Name</label>
-                          <input
-                            type="text"
-                            value={convertForm.planName}
-                            onChange={(e) => setConvertForm(f => ({ ...f, planName: e.target.value }))}
-                            className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                          />
-                        </div>
-                        <div>
-                          <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>Monthly Price ($)</label>
-                          <input
-                            type="number"
-                            value={convertForm.monthlyPriceCents / 100}
-                            onChange={(e) => setConvertForm(f => ({ ...f, monthlyPriceCents: Math.round(parseFloat(e.target.value || "0") * 100) }))}
-                            className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                          />
-                        </div>
-                        <div>
-                          <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>Billing Start Date</label>
-                          <input
-                            type="date"
-                            value={convertForm.billingStartDate}
-                            onChange={(e) => setConvertForm(f => ({ ...f, billingStartDate: e.target.value }))}
-                            className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                          />
-                        </div>
-                        <div>
-                          <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>Assign Rep</label>
-                          <select
-                            value={convertForm.assignedTechnicianId}
-                            onChange={(e) => setConvertForm(f => ({ ...f, assignedTechnicianId: e.target.value }))}
-                            className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                          >
-                            <option value="">— Unassigned —</option>
-                            {(techniciansQuery.data ?? []).filter((t: any) => t.status === "active").map((t: any) => (
-                              <option key={t.id} value={t.id}>{t.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                      <div className="flex gap-3 pt-2">
-                        <button
-                          onClick={() => {
-                            if (!convertLeadPrefillQuery.data) return;
-                            const d = convertLeadPrefillQuery.data;
-                            createAccountFromLead.mutate({
-                              clientName: d.clientName,
-                              clientEmail: d.clientEmail,
-                              clientPhone: d.clientPhone,
-                              businessName: d.businessName,
-                              websiteUrl: d.websiteUrl,
-                              monthlyPriceCents: convertForm.monthlyPriceCents,
-                              billingStartDate: convertForm.billingStartDate || new Date().toISOString().slice(0, 10),
-                              adminNotes: convertForm.planName ? `Plan: ${convertForm.planName}` : undefined,
-                            });
-                          }}
-                          disabled={createAccountFromLead.isPending || !convertLeadPrefillQuery.data}
-                          className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/30 transition-all text-sm font-semibold disabled:opacity-50"
-                        >
-                          {createAccountFromLead.isPending ? "Converting…" : "Convert to Client"}
-                        </button>
-                        <button
-                          onClick={() => setConvertingLeadId(null)}
-                          className={`px-4 py-2.5 rounded-xl transition-all text-sm ${isDark ? "bg-white/5 border border-white/10 text-white/60 hover:bg-white/10" : "bg-gray-100 border border-gray-200 text-gray-600 hover:bg-gray-200"}`}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+            {convertingLeadId !== null && convertLeadPrefillQuery.data && <AdminCustomerOnboardingWizard isDark={isDark} prefill={{...convertLeadPrefillQuery.data,clientPhone:convertLeadPrefillQuery.data.clientPhone??undefined,websiteUrl:convertLeadPrefillQuery.data.websiteUrl??undefined}} onClose={()=>setConvertingLeadId(null)} onCreated={(id)=>{setConvertingLeadId(null);if(id)window.location.assign(`/flowsites-admin-customers/${id}`);}}/>}
           </>
         )}
 
@@ -2277,96 +2186,7 @@ export default function AdminDashboard() {
         )}
 
         {/* ─── CONVERT QUOTE TO CUSTOMER MODAL ──────────────────────────────── */}
-        {convertingQuoteId !== null && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.7)" }}>
-            <div className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl ${isDark ? "bg-[oklch(0.1_0.01_260)] border-white/10" : "bg-white border-gray-200"}`}>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className={`font-bold text-base ${isDark ? "text-white" : "text-gray-900"}`}>Convert Quote to Customer</h3>
-                <button onClick={() => setConvertingQuoteId(null)} className={`text-xs px-2 py-1 rounded-lg ${isDark ? "text-white/40 hover:text-white hover:bg-white/10" : "text-gray-400 hover:text-gray-700 hover:bg-gray-100"}`}>✕</button>
-              </div>
-              <div className="space-y-3 mb-4">
-                {([
-                  { key: "clientName", label: "Client Name *", type: "text", placeholder: "John Smith" },
-                  { key: "clientEmail", label: "Client Email *", type: "email", placeholder: "john@example.com" },
-                  { key: "clientPhone", label: "Phone", type: "text", placeholder: "+1 555-000-0000" },
-                  { key: "businessName", label: "Business Name *", type: "text", placeholder: "Smith Martial Arts" },
-                  { key: "websiteUrl", label: "Website URL", type: "text", placeholder: "https://smithmartialarts.com" },
-                ] as const).map((field) => (
-                  <div key={field.key}>
-                    <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>{field.label}</label>
-                    <input
-                      type={field.type}
-                      placeholder={field.placeholder}
-                      value={quoteConvertForm[field.key]}
-                      onChange={(e) => setQuoteConvertForm(f => ({ ...f, [field.key]: e.target.value }))}
-                      className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                    />
-                  </div>
-                ))}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>Monthly Price ($)</label>
-                    <input
-                      type="number"
-                      value={quoteConvertForm.monthlyPriceCents / 100}
-                      onChange={(e) => setQuoteConvertForm(f => ({ ...f, monthlyPriceCents: Math.round(parseFloat(e.target.value || "0") * 100) }))}
-                      className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                    />
-                  </div>
-                  <div>
-                    <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>Billing Start</label>
-                    <input
-                      type="date"
-                      value={quoteConvertForm.billingStartDate}
-                      onChange={(e) => setQuoteConvertForm(f => ({ ...f, billingStartDate: e.target.value }))}
-                      className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1 ${isDark ? "text-white/40" : "text-gray-500"}`}>Admin Notes</label>
-                  <input
-                    type="text"
-                    value={quoteConvertForm.adminNotes}
-                    onChange={(e) => setQuoteConvertForm(f => ({ ...f, adminNotes: e.target.value }))}
-                    className={`w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none ${isDark ? "bg-white/5 border border-white/10 text-white" : "bg-white border border-gray-200 text-gray-900"}`}
-                  />
-                </div>
-              </div>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => {
-                    if (!quoteConvertForm.clientName || !quoteConvertForm.clientEmail || !quoteConvertForm.businessName) {
-                      toast.error("Client name, email, and business name are required.");
-                      return;
-                    }
-                    convertQuoteToClient.mutate({
-                      quoteId: convertingQuoteId,
-                      clientName: quoteConvertForm.clientName,
-                      clientEmail: quoteConvertForm.clientEmail,
-                      clientPhone: quoteConvertForm.clientPhone || undefined,
-                      businessName: quoteConvertForm.businessName,
-                      websiteUrl: quoteConvertForm.websiteUrl || undefined,
-                      monthlyPriceCents: quoteConvertForm.monthlyPriceCents,
-                      billingStartDate: quoteConvertForm.billingStartDate || undefined,
-                      adminNotes: quoteConvertForm.adminNotes || undefined,
-                    });
-                  }}
-                  disabled={convertQuoteToClient.isPending}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/30 transition-all text-sm font-semibold disabled:opacity-50"
-                >
-                  {convertQuoteToClient.isPending ? "Converting…" : "Convert to Customer"}
-                </button>
-                <button
-                  onClick={() => setConvertingQuoteId(null)}
-                  className={`px-4 py-2.5 rounded-xl transition-all text-sm ${isDark ? "bg-white/5 border border-white/10 text-white/60 hover:bg-white/10" : "bg-gray-100 border border-gray-200 text-gray-600 hover:bg-gray-200"}`}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {convertingQuoteId !== null && <AdminCustomerOnboardingWizard isDark={isDark} prefill={quoteConvertForm} onClose={()=>setConvertingQuoteId(null)} onCreated={(id)=>{setConvertingQuoteId(null);if(id)window.location.assign(`/flowsites-admin-customers/${id}`);}}/>}
 
         {/* ─── CLIENT PROJECTS TAB ───────────────────────────────────────────── */}
         {activeTab === "projects" && (
@@ -4495,6 +4315,7 @@ function AdminBillingPanel({ isDark }: { isDark: boolean }) {
 
   const updateAccountMutation = trpc.clientBilling.adminUpdateAccount.useMutation({
     onSuccess: () => { accountsQuery.refetch(); accountDetailQuery.refetch(); },
+    onError: e=>toast.error(e.message),
   });
 
   const assignToSelfMutation = trpc.clientBilling.adminAssignToSelf.useMutation({
@@ -4557,7 +4378,7 @@ function AdminBillingPanel({ isDark }: { isDark: boolean }) {
           ))}
         </div>
 
-        {showCreateAccount && <AdminCustomerOnboardingWizard isDark={isDark} onClose={() => setShowCreateAccount(false)} onCreated={(accountId) => { accountsQuery.refetch(); setShowCreateAccount(false); if (accountId) setSelectedAccountId(accountId); toast.success("Customer saved. No invoice or email was sent automatically."); }} />}
+        {showCreateAccount && <AdminCustomerOnboardingWizard isDark={isDark} onClose={() => setShowCreateAccount(false)} onCreated={(accountId) => { accountsQuery.refetch(); setShowCreateAccount(false); if (accountId) setSelectedAccountId(accountId); toast.success("Customer locked pending agreement and payment."); }} />}
       </div>
 
       {/* Right: Account detail */}
@@ -4667,6 +4488,7 @@ function AdminBillingPanel({ isDark }: { isDark: boolean }) {
               </div>
             </div>
 
+            <AgreementGatePanel accountId={detail.account.id} onAuthorized={()=>{void accountDetailQuery.refetch();void accountsQuery.refetch();}}/>
             {/* Invoices */}
             <div className={`border rounded-xl p-4 ${isDark ? "bg-white/3 border-white/8" : "bg-white border-gray-200 shadow-sm"}`}>
               <div className="flex items-center justify-between mb-3">

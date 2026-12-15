@@ -1,3 +1,4 @@
+import { getGate, requireAgreementOnboarding } from "../onboardingAgreement";
 import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
@@ -316,6 +317,10 @@ export const technicianRouter = router({
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
 
+      if(input.technicianId!=null){
+        const [account]=await db.select().from(clientAccounts).where(eq(clientAccounts.id,input.clientAccountId));
+        if(account&&getGate(account)&&(!getGate(account)?.authorizedAt||account.status!=="active"))throw new TRPCError({code:"PRECONDITION_FAILED",message:"Agreement and payment must be verified before assigning work."});
+      }
       await db.update(clientAccounts).set({ assignedTechnicianId: input.technicianId }).where(eq(clientAccounts.id, input.clientAccountId));
       return { success: true };
     }),
@@ -385,6 +390,7 @@ export const technicianRouter = router({
         throw new TRPCError({ code: "FORBIDDEN", message: "Only active sales reps can create client accounts." });
       }
 
+      requireAgreementOnboarding();
       const crypto = await import("crypto");
       const inviteToken = crypto.randomBytes(32).toString("hex");
       const monthlyPriceCents = Math.round(input.monthlyPriceDollars * 100);
