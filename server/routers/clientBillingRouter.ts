@@ -1,3 +1,4 @@
+import { assertStrictAdminAccess } from "../adminCommandCenterAuth";
 import { agreementPolicy, agreementBody, calculateAgreement, getGate, prepareAgreement, signedAgreement, authorizeAccount, verifyInitialPayment, createAgreementCheckout, type Gate } from "../onboardingAgreement";
 import { router, protectedProcedure, publicProcedure } from "../_core/trpc";
 import { z } from "zod";
@@ -27,6 +28,11 @@ async function requireAdmin(ctx: { user: { role: string; openId: string } | null
   }
   throw new TRPCError({ code: "FORBIDDEN" });
 }
+
+const agreementAdminProcedure = publicProcedure.use(async ({ctx,next})=>{
+  try { await assertStrictAdminAccess(ctx); } catch(error) { if(!ctx.user)throw error; await requireAdmin(ctx); }
+  return next({ctx});
+});
 
 /**
  * Resolve a client billing account for a signed-in user. Existing links always
@@ -536,7 +542,7 @@ export const clientBillingRouter = router({
     }),
 
   // ─── ADMIN: Create client account ────────────────────────────────────────────
-  adminCreateAccount: protectedProcedure
+  adminCreateAccount: agreementAdminProcedure
     .input(z.object({
       clientName: z.string().trim().min(1).max(255),
       clientEmail: z.string().email(),
@@ -564,7 +570,7 @@ export const clientBillingRouter = router({
       communicationPreference: z.enum(["welcome", "custom", "cue", "none"]).default("none"),
     }))
     .mutation(async ({ ctx, input }) => {
-      await requireAdmin(ctx);
+
       const { getDb } = await import("../db");
       const { clientAccounts, clientInvoices } = await import("../../drizzle/schema");
       const { and, count, eq, isNull, or } = await import("drizzle-orm");
@@ -682,16 +688,16 @@ export const clientBillingRouter = router({
       return saved;
     }),
 
-  adminPrepareAgreement: protectedProcedure.input(z.object({accountId:z.number().int().positive()})).mutation(async ({ctx,input})=>{
-    await requireAdmin(ctx);
+  adminPrepareAgreement: agreementAdminProcedure.input(z.object({accountId:z.number().int().positive()})).mutation(async ({ctx,input})=>{
+
     const {getDb}=await import("../db"); const {clientAccounts}=await import("../../drizzle/schema"); const {eq}=await import("drizzle-orm");
     const db=await getDb(); if(!db)throw new Error("Database unavailable");
     const [account]=await db.select().from(clientAccounts).where(eq(clientAccounts.id,input.accountId));
     if(!account||account.removedAt)throw new TRPCError({code:"NOT_FOUND"});
     return prepareAgreement(db,account);
   }),
-  adminAgreementStatus: protectedProcedure.input(z.object({accountId:z.number().int().positive()})).query(async ({ctx,input})=>{
-    await requireAdmin(ctx);
+  adminAgreementStatus: agreementAdminProcedure.input(z.object({accountId:z.number().int().positive()})).query(async ({ctx,input})=>{
+
     const {getDb}=await import("../db"); const {clientAccounts}=await import("../../drizzle/schema"); const {eq}=await import("drizzle-orm");
     const db=await getDb(); if(!db)throw new Error("Database unavailable");
     const [account]=await db.select().from(clientAccounts).where(eq(clientAccounts.id,input.accountId));
@@ -702,7 +708,7 @@ export const clientBillingRouter = router({
     return {documentId:gate.documentId??null,invoiceId:gate.invoiceId??null,initialAmountCents:gate.initialAmountCents,authorizedAt:gate.authorizedAt??null,...signature,paid};
   }),
   // ─── ADMIN: Update client account ────────────────────────────────────────────
-  adminUpdateAccount: protectedProcedure
+  adminUpdateAccount: agreementAdminProcedure
     .input(z.object({
       accountId: z.number(),
       status: z.enum(["active", "paused", "cancelled", "past_due"]).optional(),
@@ -713,7 +719,7 @@ export const clientBillingRouter = router({
       assignedTechnicianId: z.number().int().nullable().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      await requireAdmin(ctx);
+
       const { getDb } = await import("../db");
       const { clientAccounts } = await import("../../drizzle/schema");
       const { eq } = await import("drizzle-orm");
@@ -829,7 +835,7 @@ export const clientBillingRouter = router({
     }),
 
   // ─── ADMIN: Finalize and send an invoice ─────────────────────────────────────
-  adminFinalizeInvoice: protectedProcedure
+  adminFinalizeInvoice: agreementAdminProcedure
     .input(z.object({
       invoiceId: z.number().int(),
       communicationMode: z.enum(["invoice_only", "invoice_welcome", "invoice_custom", "invoice_cue"]),
@@ -837,7 +843,7 @@ export const clientBillingRouter = router({
       bodyHtml: z.string().trim().min(1).max(50_000),
     }))
     .mutation(async ({ ctx, input }) => {
-      await requireAdmin(ctx);
+
       const { getDb } = await import("../db");
       const { clientAccounts, clientInvoices, invoiceItems, invoiceActivities } = await import("../../drizzle/schema");
       const { eq, and, inArray } = await import("drizzle-orm");
@@ -873,21 +879,21 @@ export const clientBillingRouter = router({
         const result = await sendEmailWithResult({ to: account.clientEmail, subject: input.subject, html });
         if (!result.ok) throw new Error(result.error);
         const now = new Date();
-        await db.update(clientInvoices).set({ status: "open", emailDeliveryStatus: "sent", emailSentAt: now, emailLastError: null, communicationMode: input.communicationMode, emailSubject: input.subject, emailBodyHtml: html, finalizedAt: now, finalizedByOpenId: ctx.user.openId }).where(eq(clientInvoices.id, invoice.id));
-        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_sent", deliveryStatus: "sent", details: `${input.communicationMode}; recipient ${account.clientEmail}; services ${itemSummary}`, performedByOpenId: ctx.user.openId, performedByName: ctx.user.name ?? ctx.user.email ?? "Administrator" });
+        await db.update(clientInvoices).set({ status: "open", emailDeliveryStatus: "sent", emailSentAt: now, emailLastError: null, communicationMode: input.communicationMode, emailSubject: input.subject, emailBodyHtml: html, finalizedAt: now, finalizedByOpenId: ctx.user?.openId ?? null }).where(eq(clientInvoices.id, invoice.id));
+        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_sent", deliveryStatus: "sent", details: `${input.communicationMode}; recipient ${account.clientEmail}; services ${itemSummary}`, performedByOpenId: ctx.user?.openId ?? null, performedByName: ctx.user?.name ?? ctx.user?.email ?? "Administrator" });
         return { success: true, deliveryStatus: "sent" as const };
       } catch (error) {
         await db.update(clientInvoices).set({ emailDeliveryStatus: "failed", emailLastError: error instanceof Error ? error.message : "Email delivery failed", communicationMode: input.communicationMode, emailSubject: input.subject, emailBodyHtml: html }).where(eq(clientInvoices.id, invoice.id));
-        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_failed", deliveryStatus: "failed", details: error instanceof Error ? error.message : "Email delivery failed", performedByOpenId: ctx.user.openId, performedByName: ctx.user.name ?? ctx.user.email ?? "Administrator" });
+        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_failed", deliveryStatus: "failed", details: error instanceof Error ? error.message : "Email delivery failed", performedByOpenId: ctx.user?.openId ?? null, performedByName: ctx.user?.name ?? ctx.user?.email ?? "Administrator" });
         throw new TRPCError({ code: "BAD_GATEWAY", message: "Invoice email failed. The draft remains available for a controlled retry." });
       }
     }),
 
   // ─── ADMIN: Retry a failed invoice email without creating another invoice ────
-  adminRetryInvoiceEmail: protectedProcedure
+  adminRetryInvoiceEmail: agreementAdminProcedure
     .input(z.object({ invoiceId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
-      await requireAdmin(ctx);
+
       const { getDb } = await import("../db");
       const { clientAccounts, clientInvoices, invoiceActivities } = await import("../../drizzle/schema");
       const { eq } = await import("drizzle-orm");
@@ -901,7 +907,7 @@ export const clientBillingRouter = router({
         const result = await sendEmailWithResult({ to: account.clientEmail, subject: invoice.emailSubject, html: invoice.emailBodyHtml });
         if (!result.ok) throw new Error(result.error);
         await db.update(clientInvoices).set({ emailDeliveryStatus: "sent", emailSentAt: new Date(), emailLastError: null }).where(eq(clientInvoices.id, invoice.id));
-        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_retried", deliveryStatus: "sent", details: `Controlled retry to ${account.clientEmail}`, performedByOpenId: ctx.user.openId, performedByName: ctx.user.name ?? ctx.user.email ?? "Administrator" });
+        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_retried", deliveryStatus: "sent", details: `Controlled retry to ${account.clientEmail}`, performedByOpenId: ctx.user?.openId ?? null, performedByName: ctx.user?.name ?? ctx.user?.email ?? "Administrator" });
         return { success: true, invoiceId: invoice.id, deliveryStatus: "sent" as const };
       } catch (error) {
         await db.update(clientInvoices).set({ emailDeliveryStatus: "failed", emailLastError: error instanceof Error ? error.message : "Email delivery failed" }).where(eq(clientInvoices.id, invoice.id));
@@ -910,10 +916,10 @@ export const clientBillingRouter = router({
     }),
 
   // ─── ADMIN: Send a saved invoice without creating another invoice ───────────
-  adminSendInvoiceOnly: protectedProcedure
+  adminSendInvoiceOnly: agreementAdminProcedure
     .input(z.object({ invoiceId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
-      await requireAdmin(ctx);
+
       const { getDb } = await import("../db");
       const { clientAccounts, clientInvoices, invoiceItems, invoiceActivities } = await import("../../drizzle/schema");
       const { eq } = await import("drizzle-orm");
@@ -943,12 +949,12 @@ export const clientBillingRouter = router({
         const result = await sendEmailWithResult({ to: account.clientEmail, subject, html });
         if (!result.ok) throw new Error(result.error);
         const now = new Date();
-        await db.update(clientInvoices).set({ status: "open", emailDeliveryStatus: "sent", emailSentAt: now, emailLastError: null, communicationMode: "invoice_only", emailSubject: subject, emailBodyHtml: html, finalizedAt: now, finalizedByOpenId: ctx.user.openId }).where(eq(clientInvoices.id, invoice.id));
-        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_sent", deliveryStatus: "sent", details: `invoice_only; recipient ${account.clientEmail}`, performedByOpenId: ctx.user.openId, performedByName: ctx.user.name ?? ctx.user.email ?? "Administrator" });
+        await db.update(clientInvoices).set({ status: "open", emailDeliveryStatus: "sent", emailSentAt: now, emailLastError: null, communicationMode: "invoice_only", emailSubject: subject, emailBodyHtml: html, finalizedAt: now, finalizedByOpenId: ctx.user?.openId ?? null }).where(eq(clientInvoices.id, invoice.id));
+        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_sent", deliveryStatus: "sent", details: `invoice_only; recipient ${account.clientEmail}`, performedByOpenId: ctx.user?.openId ?? null, performedByName: ctx.user?.name ?? ctx.user?.email ?? "Administrator" });
         return { success: true, invoiceId: invoice.id, deliveryStatus: "sent" as const };
       } catch (error) {
         await db.update(clientInvoices).set({ emailDeliveryStatus: "failed", emailLastError: error instanceof Error ? error.message : "Email delivery failed", communicationMode: "invoice_only", emailSubject: subject, emailBodyHtml: html }).where(eq(clientInvoices.id, invoice.id));
-        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_failed", deliveryStatus: "failed", details: error instanceof Error ? error.message : "Email delivery failed", performedByOpenId: ctx.user.openId, performedByName: ctx.user.name ?? ctx.user.email ?? "Administrator" });
+        await db.insert(invoiceActivities).values({ clientAccountId: account.id, invoiceId: invoice.id, activityType: "invoice_email_failed", deliveryStatus: "failed", details: error instanceof Error ? error.message : "Email delivery failed", performedByOpenId: ctx.user?.openId ?? null, performedByName: ctx.user?.name ?? ctx.user?.email ?? "Administrator" });
         throw new TRPCError({ code: "BAD_GATEWAY", message: "Invoice email failed. The same invoice remains available for a controlled retry." });
       }
     }),
