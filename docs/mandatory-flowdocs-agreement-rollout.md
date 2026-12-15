@@ -1,0 +1,10 @@
+# Coordinated rollout: FlowSites x FlowDocs
+- FlowDocs production branch: release/production-readiness. FlowSites: main.
+- Configure the same high-entropy server-only FLOWSITES_AGREEMENT_SECRET in both existing Railway services. Never commit the value or include it in client-side variables.
+- FlowDocs resolves a unique admin workspace by FLOWSITES_AGREEMENT_OWNER_EMAIL (or FLOWDOCS_OWNER_EMAIL). Confirm this is the actual Flowsites Corp workspace and authorized representative, not a test or unrelated business account.
+- Deploy FlowDocs first; verify unauthorized API requests are rejected. Deploy FlowSites only after the private API is reachable and a two-party test document can be reviewed, sent, signed and checked with its original file.
+- Verify the administrator login, customer creation, quote/lead conversion, invoice sending, initial checkout, Stripe direct reconciliation, work authorization and project creation through an isolated test environment. Verify rejection for incomplete/changed signatures, wrong amounts, manual paid flags, reversed payments, and in-progress projects with gated accounts.
+- Current rollout intentionally retires direct sales-rep customer creation: representatives must involve an administrator to create the scoped proposal. Existing customer records are not retroactively gated; new projects require an authorized new onboarding account. Changes to an existing engagement and final delivery/payment gating require a separately scoped extension.
+- The agreement is an editable business draft for review, not legal advice. Before sending, fill negotiated scope, milestones, revisions, cancellation/refunds, ownership and other terms. Changes to the imported agreement invalidate its fingerprint/file verification; update the FlowSites proposal before reissuing.
+- Existing recurring payment enrollment remains separate from the first payment and its agreement. No automatic recurring charge is configured by this integration.
+- Rollback: revert paired commits and keep original active records unchanged. Preserve signed agreement and invoice audit records.

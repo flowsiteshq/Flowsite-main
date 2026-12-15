@@ -1,3 +1,4 @@
+import { requireNewProjectAuthorization, requireExistingProjectAuthorization, requireAgreementOnboarding, getGate } from "./onboardingAgreement";
 import { COOKIE_NAME } from "@shared/const";
 import { freeWebsiteInquirySchema, noWebsiteYet } from "@shared/freeWebsiteInquiry";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -1413,6 +1414,7 @@ export const appRouter = router({
         );
         const { eq } = await import("drizzle-orm");
         const crypto = await import("crypto");
+        requireAgreementOnboarding();
         // Create client account
         const inviteToken = crypto.randomBytes(32).toString("hex");
         const [result] = await db.insert(clientAccounts).values({
@@ -1475,7 +1477,8 @@ export const appRouter = router({
         const { getDb } = await import("./db");
         const db = await getDb();
         if (!db) throw new Error("Database not available");
-        const { clientProjects } = await import("../drizzle/schema");
+        const { clientProjects, clientAccounts } = await import("../drizzle/schema");
+        const account = await requireNewProjectAuthorization(db,input.clientEmail,input.businessName);
         // Generate access token
         const crypto = await import("crypto");
         const accessToken = crypto.randomBytes(32).toString("hex");
@@ -1487,6 +1490,8 @@ export const appRouter = router({
           stageProgress: 0,
         });
 
+        const {eq}=await import("drizzle-orm");
+        await db.update(clientAccounts).set({projectId:Number((result as any).insertId)}).where(eq(clientAccounts.id,account.id));
         // Auto-send welcome email + SMS to the client
         const portalUrl = `https://flow-sites.com/client-portal?token=${accessToken}`;
 
@@ -1558,6 +1563,7 @@ export const appRouter = router({
         const { clientProjects } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
         const { id, ...updates } = input;
+        await requireExistingProjectAuthorization(db,id);
         await db
           .update(clientProjects)
           .set(updates)
@@ -1622,7 +1628,7 @@ export const appRouter = router({
       );
 
       const toCreate = accounts.filter(
-        a => !existingEmails.has(a.clientEmail.toLowerCase())
+        a => !existingEmails.has(a.clientEmail.toLowerCase()) && (!getGate(a)||!!getGate(a)?.authorizedAt)
       );
 
       if (toCreate.length === 0) {

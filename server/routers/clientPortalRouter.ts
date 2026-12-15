@@ -1,3 +1,4 @@
+import { requireNewProjectAuthorization, requireExistingProjectAuthorization } from "../onboardingAgreement";
 import { assertStrictAdminAccess } from "../adminCommandCenterAuth";
 import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
@@ -374,12 +375,13 @@ export const clientPortalRouter = router({
       const session = await getAdminSession(token);
       if (!session) throw new Error("Unauthorized");
 
-      const { clientProjects } = await import("../../drizzle/schema");
+      const { clientProjects, clientAccounts } = await import("../../drizzle/schema");
       const crypto = await import("crypto");
       const accessToken = crypto.randomBytes(32).toString("hex");
       const db = await getDb();
       if (!db) throw new Error("Database not available");
 
+      const account=await requireNewProjectAuthorization(db,input.clientEmail,input.businessName);
       const [result] = await db.insert(clientProjects).values({
         ...input,
         accessToken,
@@ -388,6 +390,8 @@ export const clientPortalRouter = router({
         stageProgress: 0,
       });
 
+      const {eq}=await import("drizzle-orm");
+      await db.update(clientAccounts).set({projectId:Number((result as any).insertId)}).where(eq(clientAccounts.id,account.id));
       return { success: true, id: (result as any).insertId, accessToken };
     }),
 
@@ -420,6 +424,7 @@ export const clientPortalRouter = router({
       if (!db) throw new Error("Database not available");
 
       const { id, ...updates } = input;
+      await requireExistingProjectAuthorization(db,id);
       await db.update(clientProjects).set(updates).where(eq(clientProjects.id, id));
       return { success: true };
     }),
