@@ -1,10 +1,24 @@
 export const agreementPolicy = ["custom", "free_website", "marketing", "advertising", "small_job"] as const;
 export type AgreementService = {name:string;description?:string;scope?:string;oneTimeFeeCents:number;recurringFeeCents:number;billingFrequency:string;startDate?:string;completionDate?:string;policy?:typeof agreementPolicy[number]};
 export const cents = (amount:number) => "$" + (amount/100).toFixed(2);
+export function serviceValidationErrors(s: AgreementService): Partial<Record<"name"|"scope"|"policy"|"oneTimeFeeCents"|"recurringFeeCents"|"billingFrequency",string>> {
+  const errors: ReturnType<typeof serviceValidationErrors> = {};
+  if (!s.name.trim()) errors.name = "Enter a service name.";
+  if (!s.scope?.trim()) errors.scope = "Describe what you will deliver.";
+  if (!s.policy || !agreementPolicy.includes(s.policy)) errors.policy = "Choose a payment policy.";
+  if (!Number.isSafeInteger(s.oneTimeFeeCents) || s.oneTimeFeeCents < 0) errors.oneTimeFeeCents = "Enter a valid nonnegative fee.";
+  if (!Number.isSafeInteger(s.recurringFeeCents) || s.recurringFeeCents < 0) errors.recurringFeeCents = "Enter a valid nonnegative fee.";
+  if (!errors.oneTimeFeeCents && !errors.recurringFeeCents && s.oneTimeFeeCents===0 && s.recurringFeeCents===0) errors.oneTimeFeeCents = "Enter a one-time or recurring fee.";
+  if (!["one_time","weekly","biweekly","monthly","annual"].includes(s.billingFrequency) || s.recurringFeeCents>0 && s.billingFrequency==="one_time") errors.billingFrequency = "Choose how often the recurring fee is billed.";
+  if (s.policy==="free_website" && (s.oneTimeFeeCents!==0 || s.recurringFeeCents!==4900 || s.billingFrequency!=="monthly")) errors.policy = "The free website program requires $0 development and $49/month hosting.";
+  return errors;
+}
 export function calculateAgreement(services: AgreementService[]) {
-  if (!services.length || services.some(s=>!s.name.trim()||!s.scope?.trim()||!s.policy)) throw new Error("Every service needs a service type, name and detailed scope.");
-  if (services.some(s=>!Number.isSafeInteger(s.oneTimeFeeCents)||!Number.isSafeInteger(s.recurringFeeCents)||s.oneTimeFeeCents<0||s.recurringFeeCents<0||s.recurringFeeCents>0&&s.billingFrequency==="one_time"||s.recurringFeeCents===0&&s.oneTimeFeeCents===0)) throw new Error("Enter valid service prices and billing frequency.");
-  if (services.some(s=>s.policy==="free_website"&&(s.oneTimeFeeCents!==0||s.recurringFeeCents!==4900||s.billingFrequency!=="monthly"))) throw new Error("The free website program requires $0 development and $49/month hosting.");
+  if (!services.length) throw new Error("Add at least one service.");
+  for (let index=0; index<services.length; index++) {
+    const errors = Object.values(serviceValidationErrors(services[index]));
+    if (errors.length) throw new Error(`Service ${index+1}: ${errors.join(" ")}`);
+  }
   const oneTime = services.reduce((n,s)=>n+s.oneTimeFeeCents,0);
   const recurring = services.reduce((n,s)=>n+s.recurringFeeCents,0);
   const deposit = services.reduce((n,s)=>n+(s.policy==="custom"?Math.ceil(s.oneTimeFeeCents/2):s.oneTimeFeeCents),0);
