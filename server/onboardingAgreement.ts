@@ -6,7 +6,7 @@ import { clientAccounts, clientInvoices } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 export { agreementPolicy, agreementBody, calculateAgreement } from "../shared/onboardingAgreement";
-export type Gate = {version:1;body:string;initialAmountCents:number;invoiceId?:number;documentId?:number;fileKey?:string;authorizedAt?:string};
+export type Gate = {version:1;body:string;initialAmountCents:number;invoiceId?:number;checkoutSessionId?:string;documentId?:number;fileKey?:string;authorizedAt?:string};
 type Account=typeof clientAccounts.$inferSelect;
 export function getGate(account:Pick<Account,"paymentArrangementJson">): Gate | undefined {
   try { return JSON.parse(account.paymentArrangementJson||"{}").agreementGate; } catch { return undefined; }
@@ -46,17 +46,45 @@ export async function signedAgreement(account:Account) {
   const result=await callFlowDocs("verify",{...payload(account,gate),documentId:gate.documentId,fileKey:gate.fileKey});
   return {signed:result.signed===true,status:String(result.status)};
 }
+/** Use one exact, reusable checkout for this agreement. No subscription is created here. */
+export async function createAgreementCheckout(db:any,account:Account,invoice:typeof clientInvoices.$inferSelect) {
+  const gate=getGate(account);
+  if(!gate||gate.invoiceId!==invoice.id||invoice.totalAmountCents!==gate.initialAmountCents||!invoice.shareToken||!["open","overdue"].includes(invoice.status))throw new TRPCError({code:"PRECONDITION_FAILED",message:"The required agreement invoice must be finalized at the exact agreed amount."});
+  if(!(await signedAgreement(account)).signed)throw new TRPCError({code:"PRECONDITION_FAILED",message:"Both signatures must be verified before payment."});
+  const stripe=new Stripe(ENV.stripeSecretKey,{apiVersion:"2026-02-25.clover" as any});
+  if(gate.checkoutSessionId){
+    const previous=await stripe.checkout.sessions.retrieve(gate.checkoutSessionId);
+    if(previous.status==="complete")throw new TRPCError({code:"PRECONDITION_FAILED",message:"Payment has already been submitted. Refresh the invoice."});
+    if(previous.status==="open"&&previous.url&&previous.amount_total===gate.initialAmountCents)return {checkoutUrl:previous.url};
+  }
+  const metadata={invoiceId:String(invoice.id),clientAccountId:String(account.id),shareToken:invoice.shareToken,billingMode:"flowsites_agreement"};
+  const session=await stripe.checkout.sessions.create({mode:"payment",payment_method_types:["card"],customer_email:account.clientEmail,metadata,payment_intent_data:{metadata},line_items:[{quantity:1,price_data:{currency:"usd",unit_amount:gate.initialAmountCents,product_data:{name:"FlowSites agreed upfront payment"}}}],success_url:`https://flow-sites.com/invoice/${invoice.shareToken}?payment=success`,cancel_url:`https://flow-sites.com/invoice/${invoice.shareToken}?payment=cancelled`},{idempotencyKey:`flowsites-agreement-${invoice.id}-${gate.checkoutSessionId||"first"}`});
+  if(!session.livemode||!session.url)throw new TRPCError({code:"PRECONDITION_FAILED",message:"A live payment link could not be prepared."});
+  await writeGate(db,account,{...gate,checkoutSessionId:session.id});
+  return {checkoutUrl:session.url};
+}
 export async function verifyInitialPayment(db:any,account:Account) {
   const gate=getGate(account);
-  if(!gate?.invoiceId)return false;
+  if(!gate?.invoiceId||!gate.checkoutSessionId)return false;
   const [invoice]=await db.select().from(clientInvoices).where(and(eq(clientInvoices.id,gate.invoiceId),eq(clientInvoices.clientAccountId,account.id)));
-  if(!invoice||invoice.status!=="paid"||invoice.totalAmountCents!==gate.initialAmountCents||!invoice.stripePaymentIntentId)return false;
+  if(!invoice||!["open","overdue","paid"].includes(invoice.status)||invoice.totalAmountCents!==gate.initialAmountCents)return false;
   const stripe=new Stripe(ENV.stripeSecretKey,{apiVersion:"2026-02-25.clover" as any});
-  const intent=await stripe.paymentIntents.retrieve(invoice.stripePaymentIntentId,{expand:["latest_charge"]});
+  const session=await stripe.checkout.sessions.retrieve(gate.checkoutSessionId);
+  if(!session.livemode||session.mode!=="payment"||session.status!=="complete"||session.payment_status!=="paid"||session.currency!=="usd"||session.amount_total!==gate.initialAmountCents||session.metadata?.invoiceId!==String(invoice.id)||session.metadata?.clientAccountId!==String(account.id)||session.metadata?.shareToken!==invoice.shareToken||session.metadata?.billingMode!=="flowsites_agreement")return false;
+  const id=typeof session.payment_intent==="string"?session.payment_intent:session.payment_intent?.id;
+  if(!id)return false;
+  const intent=await stripe.paymentIntents.retrieve(id,{expand:["latest_charge"]});
   const charge=intent.latest_charge as Stripe.Charge|null;
   if(!intent.livemode||intent.status!=="succeeded"||intent.currency!=="usd"||intent.amount_received!==gate.initialAmountCents||!charge?.paid||charge.refunded||charge.disputed||charge.amount_refunded)return false;
-  const sessions=await stripe.checkout.sessions.list({payment_intent:intent.id,limit:10});
-  return sessions.data.some(s=>s.livemode&&s.status==="complete"&&s.payment_status==="paid"&&s.amount_total===gate.initialAmountCents&&s.metadata?.invoiceId===String(invoice.id)&&s.metadata?.shareToken===invoice.shareToken);
+  if(invoice.status!=="paid"||invoice.stripePaymentIntentId!==id){
+    // Reconcile through the provider even if the webhook was delayed or unavailable.
+    await db.transaction(async(tx:any)=>{
+      const [fresh]=await tx.select().from(clientInvoices).where(eq(clientInvoices.id,invoice.id)).for("update");
+      if(!fresh||!["open","overdue","paid"].includes(fresh.status)||fresh.totalAmountCents!==gate.initialAmountCents)throw new Error("Invoice changed during verification");
+      await tx.update(clientInvoices).set({status:"paid",paidAt:new Date(),stripePaymentIntentId:id}).where(eq(clientInvoices.id,invoice.id));
+    });
+  }
+  return true;
 }
 export async function authorizeAccount(db:any,account:Account) {
   const gate=getGate(account);

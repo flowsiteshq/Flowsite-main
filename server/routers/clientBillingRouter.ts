@@ -1,4 +1,4 @@
-import { agreementPolicy, agreementBody, calculateAgreement, getGate, prepareAgreement, signedAgreement, authorizeAccount, verifyInitialPayment, type Gate } from "../onboardingAgreement";
+import { agreementPolicy, agreementBody, calculateAgreement, getGate, prepareAgreement, signedAgreement, authorizeAccount, verifyInitialPayment, createAgreementCheckout, type Gate } from "../onboardingAgreement";
 import { router, protectedProcedure, publicProcedure } from "../_core/trpc";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -317,6 +317,7 @@ export const clientBillingRouter = router({
 
       if (!["open","overdue"].includes(invoice.status)) throw new TRPCError({code:"BAD_REQUEST",message:"This invoice is not finalized."});
       if (getGate(account) && !(await signedAgreement(account)).signed) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Both parties must sign the agreement before payment."});
+      if(getGate(account)?.invoiceId===invoice.id)return createAgreementCheckout(db,account,invoice);
       const Stripe = (await import("stripe")).default;
       const stripe = new Stripe(ENV.stripeSecretKey, { apiVersion: "2026-02-25.clover" });
       const origin = ctx.req.headers.origin as string ?? "https://flow-sites.com";
@@ -594,6 +595,7 @@ export const clientBillingRouter = router({
       try {
         totals = calculateAgreement(input.services);
         body = agreementBody({...input,balanceDueDate:input.paymentArrangement.balanceDueDate,additionalTerms:input.agreementTerms});
+        if(Buffer.byteLength(body,"utf8")>28000||input.clientName.length>120)throw new Error("Shorten the scope or customer name to fit the agreement.");
       } catch(error) { throw new TRPCError({code:"BAD_REQUEST",message:error instanceof Error?error.message:"Complete the agreement scope and pricing."}); }
       const gate: Gate={version:1,body,initialAmountCents:totals.initial};
       const inviteToken = crypto.randomBytes(32).toString("hex");
@@ -1343,6 +1345,14 @@ export const clientBillingRouter = router({
         .where(eq(clientAccounts.id, invoice.clientAccountId))
         .limit(1);
 
+      if(account&&getGate(account)?.invoiceId===invoice.id&&["open","overdue"].includes(invoice.status)){
+        try{
+          if(await verifyInitialPayment(db,account)){
+            const [refreshed]=await db.select().from(clientInvoices).where(eq(clientInvoices.id,invoice.id)).limit(1);
+            if(refreshed)Object.assign(invoice,refreshed);
+          }
+        }catch{console.warn("[Agreement invoice] Provider reconciliation pending");}
+      }
       if (account && resolvePrepaidBilling(invoice, account) && ["open", "overdue"].includes(invoice.status)) {
         try {
           const Stripe = (await import("stripe")).default;
@@ -1402,6 +1412,7 @@ export const clientBillingRouter = router({
 
       const requiredGate=account?getGate(account):undefined;
       if(requiredGate&&!requiredGate.authorizedAt&&!(await signedAgreement(account!)).signed) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Both parties must sign the FlowDocs agreement before payment."});
+      if(account&&getGate(account)?.invoiceId===invoice.id)return createAgreementCheckout(db,account,invoice);
       const items = await db
         .select()
         .from(invoiceItems)
@@ -1619,6 +1630,9 @@ export const clientBillingRouter = router({
         .where(eq(clientInvoices.id, input.invoiceId))
         .limit(1);
       if (!invoice) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found" });
+      const {clientAccounts}=await import("../../drizzle/schema");
+      const [gateAccount]=await db.select().from(clientAccounts).where(eq(clientAccounts.id,invoice.clientAccountId));
+      if(gateAccount&&getGate(gateAccount)?.invoiceId===invoice.id)throw new TRPCError({code:"PRECONDITION_FAILED",message:"Initial agreement payments require Stripe verification; manual marking is disabled."});
       if (invoice.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already marked as paid" });
 
       await db
