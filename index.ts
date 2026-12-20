@@ -1,4 +1,4 @@
-import {SQL} from "bun";
+import mysql from "mysql2@3.15.3";
 
 const env=Bun.env;
 const phone=(s:string)=>s.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");
@@ -12,7 +12,8 @@ async function run(){
  if(!env.KEY||!/^\d{10}$/.test(sender)||!recipients.length||!env.DATABASE_URL)throw Error("config");
  const events=JSON.parse(env.ALERTS);
  if(!Array.isArray(events)||events.length>10)throw Error("invalid");
- const db=new SQL(env.DATABASE_URL);
+ const conn=mysql.createConnection({uri:env.DATABASE_URL,ssl:{rejectUnauthorized:true}}).promise();
+ const db=async(parts:TemplateStringsArray,...args:any[])=> (await conn.execute(parts.join("?"),args))[0] as any;
  await db`CREATE TABLE IF NOT EXISTS flowsites_staff_sms_receipts (event_id VARCHAR(24) NOT NULL, staff VARCHAR(10) NOT NULL, state VARCHAR(24) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(event_id,staff))`;
  status.state="running";
  for(const e of events){
@@ -36,6 +37,6 @@ async function run(){
  console.log("FS_SMS",e.id,p.slice(-4),row.state);
  }}
  status.state=Object.keys(status.counts).every(s=>s==="accepted")?"accepted":"review";
- await db.close();
+ await conn.end();
 }
 run().catch((err:any)=>{status.state="configuration error";console.error("FS_SMS failed",err.code||"config",!!env.KEY,sender.length,recipients.length,!!env.DATABASE_URL)});
