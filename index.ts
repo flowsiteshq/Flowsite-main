@@ -18,10 +18,9 @@ async function run(){
  await db`CREATE TABLE IF NOT EXISTS flowsites_staff_sms_receipts (event_id VARCHAR(24) NOT NULL, staff VARCHAR(10) NOT NULL, state VARCHAR(24) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(event_id,staff))`;
  status.state="running";
  for(const e of events){
- if(!/^[a-f0-9]{16,24}$/.test(e.id)||!Number.isInteger(e.count)||e.count<1||e.count>500)throw Error("input");
- const msg=e.id===env.BACKLOG_ID ? env.BACKLOG : "FlowSites: Meta reported "+e.count+" new lead(s). Check FlowSites in Meta Business Suite > Leads Center. Claim before calling and log follow-up. Ref "+e.id.slice(-6);
- if(!msg||msg.length>600)throw Error("message");
- await dispatch(e.id,msg);
+ if(!e.metaId)continue; // Retire count-only alerts, including existing deployment inputs.
+ const msg=contactMessage(e);
+ await dispatch("m"+e.metaId,msg);
  }
  async function dispatch(id:string,msg:string){
  const e={id};
@@ -124,6 +123,16 @@ function normalize(a:any){
  if(!Number.isFinite(time))throw Error("date");
  const name=(fields.full_name||[fields.first_name,fields.last_name].filter(Boolean).join(" ")||"Not provided").slice(0,255);
  return {name,company:(fields.company_name||fields.business_name||name).slice(0,255),phone:(fields.phone_number||fields.phone||"Not provided").slice(0,50),email:(fields.email||fields.work_email||"").toLowerCase().slice(0,320),time};
+}
+function contactMessage(e:any){
+ if(typeof e.metaId!=="string"||!/^\d{5,23}$/.test(e.metaId)||!forms.includes(e.formId))throw Error("identity");
+ const clean=(s:any)=>{
+   if(typeof s!=="string"||!s.trim())throw Error("missing");
+   return s.replace(/[\x00-\x1f\x7f\s]+/g," ").trim();
+ };
+ const msg=["FlowSites Meta lead","Name: "+clean(e.name),"Phone: "+clean(e.phone),"Email: "+clean(e.email),"Claim and log follow-up. Ref "+e.metaId].join("\n");
+ if(msg.length>600)throw Error("length");
+ return msg;
 }
 function format(row:any){return ["FlowSites Meta lead","Name: "+(row.contactName||row.name||"Not provided"),"Phone: "+row.phone,"Email: "+(row.email||"Not provided"),"https://flow-sites.com/flowsites-admin-leads"].join("\n")}
 async function graph(path:string,params:any){
