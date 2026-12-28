@@ -76,7 +76,7 @@ export default function Footer() {
           </div>
         </div>
       </div>
-    </footer>
+    <div style={{textAlign:"center",fontSize:"0.8125rem",padding:"12px 16px",color:"#475569"}}><a href="https://flow-sites.com/free-website-offer" target="_blank" rel="noopener noreferrer" style={{color:"inherit",textDecoration:"underline"}}>Created by FlowSites</a></div></footer>
   );
 }
 
